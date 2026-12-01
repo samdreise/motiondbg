@@ -1,23 +1,17 @@
 #pragma once
 
-
 #include <chrono>
-#include <functional>
+#include <map>
 #include <string>
 #include <vector>
-#include <variant>
-#include <optional>
+
+#include "debug_engine/gdb/command_template.h"
+#include "debug_engine/gdb/gdb_handler.h"
 #include "debug_engine/mi3_parsing/record.h"
-#include "debug_engine/gdb_handler.h"
-#include "debug_engine/mi3_parsing/key_value.h"
-#include <map>
-#include <unordered_set>
-#include "debug_engine/command_template.h"
-#include "debug_engine/stack.h"
+#include "debug_engine/program_state/stack.h"
 
-using namespace std::chrono_literals;    
+using namespace std::chrono_literals;
 namespace dbg {
-
 
 class GdbInterface {
 
@@ -26,50 +20,41 @@ class GdbInterface {
 public:
 
     GdbInterface() : stack_handler_(*this) {}
-    
+
     bool start(const std::string executable);
 
     void request_command(CallbackCommand callback_command);
 
-    bool send_commands();
-    
-    void get_responses();
-    void process_responses();
-    
-    bool get_locals();
+    // Non-blocking. Call once per loop iteration: sends queued commands,
+    // drains whatever gdb has said, and runs the matching callbacks.
+    void pump();
 
+    // True when nothing is queued to send and no response is outstanding.
+    bool idle() const;
 
+    // For tests / before the app loop exists: pump until idle() or timeout.
+    bool pump_until_idle(std::chrono::milliseconds timeout = 3000ms);
 
-    /*
-     * @brief - stop program execution until either all functions being waited on are read or <timeout>ms
-     * have elapsed - gdb pwobabwy bwoken :(
-     *
-     * @param tokens - list of { 33, 55, 12 } token ID's corresponding to the sent commands and their respective awaited MI respones
-     *
-     * @param timeout - maximum blocking wait length ( returns false )
-     *
-     * @retval - true IFF all responses arrived within timeout ms of call
-    */
-    bool blocking_get_responses(std::chrono::milliseconds timeout = 3000ms);
+    void request_locals();
+    void print_locals() { stack_handler_.print_locals(); }
 
 private:
+
+    void send_commands();
+    void handle_response(const mi::Record& record);
+
 
     GdbHandler gdb_;
     StackHandler stack_handler_;
 
-
     std::vector<Command> command_send_queue_;   // holds unsent commands which are then sent all at once which can then be sent with a send_commands() call so we don't hang off a response
+    std::vector<mi::Record> responses_; // records drained this pump, reused so its capacity sticks around
 
-    std::vector<mi::Record> command_responses_; // the mi::Records returned from gdb_
-
-    std::map<size_t, Callback> pending_callback_events_; // actions to do once corresponding mi::Record response is returned
+    // every active token corresponding to an action to take when it's response arrives (can be nullptr action)
+    std::map<size_t, Callback> pending_callback_events_;
 
     size_t token_ = 1;
 
-    bool hang_ = true;
-
 };
-
-
 
 } // namespace dbg

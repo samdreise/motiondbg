@@ -1,5 +1,4 @@
-#include "debug_engine/gdb_handler.h"
-
+#include "debug_engine/gdb/gdb_handler.h"
 
 #include <cerrno>
 #include <chrono>
@@ -12,6 +11,58 @@
 #include <unistd.h>
 
 #include "utils/trace.h"
+
+namespace {
+
+constexpr int COMMAND_NOT_FOUND = 127; // used if execlp gdb falls through
+
+
+// gdb's argv
+constexpr const char* GDB_MI3_ARGS[] = {
+    "gdb",
+    "--quiet",
+    "--interpreter=mi3",
+    "-iex", "set style emoji off",
+    "-iex", "set confirm off",
+    "-iex", "set pagination off",
+};
+
+
+std::vector<std::string> extract_complete_lines(std::string& pending_text) {
+
+    std::vector<std::string> complete_lines;
+    size_t line_start = 0;
+
+    while (true) {
+        size_t newline_pos = pending_text.find('\n', line_start);
+
+        if (newline_pos == std::string::npos) break; // no complete line left, the rest is unfinished
+
+        size_t line_length = newline_pos - line_start;
+        std::string line = pending_text.substr(line_start, line_length);
+
+        line_start = newline_pos + 1;
+
+
+        if (!line.empty() && line.back() == '\r') { // pop \r if the line ended in \n\r
+            line.pop_back();
+        }
+
+
+        if (line.empty()) { // ignore empty lines
+            continue;
+        }
+
+        complete_lines.push_back(std::move(line));
+    }
+
+    pending_text.erase(0, line_start); // drop the lines that were handed back, keep the unfinished tail
+
+    return complete_lines;
+}
+
+} // namespace
+
 
 namespace dbg {
 
@@ -86,7 +137,7 @@ bool GdbHandler::start(const std::string_view executable) {
 
 
         // establish default SIGPIPE behaviour for child process as the parent used SIG_IGN
-        signal(SIGPIPE, SIG_DFL); 
+        signal(SIGPIPE, SIG_DFL);
 
         // close all pipe ends as gdb will use STDIN and OUT for r/w
         close(to_gdb[0]);
@@ -104,7 +155,7 @@ bool GdbHandler::start(const std::string_view executable) {
     }
 
 
-    
+
     close(to_gdb[0]);
     close(from_gdb[1]);
 
@@ -120,6 +171,67 @@ bool GdbHandler::start(const std::string_view executable) {
 
     return true;
 }
+
+
+void GdbHandler::stop() {
+
+    if (pid_ == -1) { // process is already stopped
+        return;
+    }
+
+    send_command("-gdb-exit"); // quit request first w builtin command so gdb can do cleanup
+
+
+    close(fd_to_gdb_); //gdb reads EOF on stdin
+    fd_to_gdb_ = -1; //sentinel value
+
+    bool exit_success = wait_for_exit(500); // give gdb time to process exit requst before escalating
+
+    // gdb did not quit by itself (it is stuck in something - heehee)
+    // SIGINT was consumed(?) internally by gdb so we use TERM instead
+    if (!exit_success) {
+        kill(pid_, SIGTERM);
+        exit_success = wait_for_exit(2000);
+    }
+
+    //TBD jump straight to SIGKILL? what is the more humane option?
+    if (!exit_success) {
+        kill(pid_, SIGKILL);
+        waitpid(pid_, nullptr, 0);
+    }
+
+    if(reader_thread_.joinable()) {
+        reader_thread_.join();
+    }
+
+    close(fd_from_gdb_); //exit status collected
+    fd_from_gdb_ = -1;
+    pid_ = -1;
+}
+
+
+bool GdbHandler::wait_for_exit(int timeout_ms) {
+
+    for (int ms_count = 0; ms_count < timeout_ms; ms_count += 10) {
+
+        pid_t pid = waitpid(pid_, nullptr, WNOHANG); // pid = 0 -> still running <--> ELSE pid = pid_ -> exited
+
+        if (pid == pid_) {
+            return true; // successfully exited
+        }
+
+        if (pid == -1 && errno != EINTR) {
+            return true;    // something bad happend but we free baby
+        }
+
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+
+    }
+
+    return false;
+}
+
 
 /**
  * @brief function that returns weather or not the Gdb Handler's reader thread is currently running
@@ -158,7 +270,7 @@ bool GdbHandler::send_command(const std::string& args, std::optional<size_t> tok
     line.append(args);
     line.append(1, '\n'); // MI commands end in a line feed
     utl::trace("\tGDB_HANDLER: Sending command to gdb - {} ", line.data());
-    
+
     return write_all(fd_to_gdb_, line.data(), line.size());
 
 }
@@ -186,119 +298,8 @@ bool GdbHandler::write_all(int fd, const char* buf, size_t bufBytes) {
 }
 
 
-bool GdbHandler::wait_for_exit(int timeout_ms) {
-
-    for (int ms_count = 0; ms_count < timeout_ms; ms_count += 10) {
-
-        pid_t pid = waitpid(pid_, nullptr, WNOHANG); // pid = 0 -> still running <--> ELSE pid = pid_ -> exited
-
-        if (pid == pid_) {
-            return true; // successfully exited
-        }
-
-        if (pid == -1 && errno != EINTR) {
-            return true;    // something bad happend but we free baby
-        }
-
-
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-
-    }
-
-    return false;
-}
-
-void GdbHandler::stop() {
-
-    if (pid_ == -1) { // process is already stopped
-        return;
-    }
-
-    send_command("-gdb-exit"); // quit request first w builtin command so gdb can do cleanup
-
-
-    close(fd_to_gdb_); //gdb reads EOF on stdin
-    fd_to_gdb_ = -1; //sentinel value
-
-    bool exit_success = wait_for_exit(500); // give gdb time to process exit requst before escalating
-
-    // gdb did not quit by itself (it is stuck in something - heehee)
-    // SIGINT was consumed(?) internally by gdb so we use TERM instead 
-    if (!exit_success) {
-        kill(pid_, SIGTERM);
-        exit_success = wait_for_exit(2000);
-    }
-
-    //TBD jump straight to SIGKILL? what is the more humane option?
-    if (!exit_success) {
-        kill(pid_, SIGKILL); 
-        waitpid(pid_, nullptr, 0);
-    }
-
-    if(reader_thread_.joinable()) {
-        reader_thread_.join();
-    }
-
-    close(fd_from_gdb_); //exit status collected
-    fd_from_gdb_ = -1;
-    pid_ = -1;
-}
-
-
-void GdbHandler::drain_records(std::vector<mi::Record>& out) {
-
-    out.clear();
-
-    std::scoped_lock<std::mutex> lock(records_mtx_); // protecting against a write from readerloop() while draining
-    
-    out.swap(records_);
-}
-
-
-
-std::vector<mi::Record> GdbHandler::wait_drain_records(std::chrono::steady_clock::time_point deadline) {
-    std::vector<mi::Record> out;
-    std::unique_lock lock(records_mtx_);
-    cv_.wait_until(lock, deadline, [&] { return !records_.empty(); });
-    out.swap(records_);
-    return out;
-}
-
-inline std::vector<std::string> extract_complete_lines(std::string& pending_text) {
-
-    std::vector<std::string> complete_lines;
-    size_t line_start = 0;
-
-    while (true) {
-        size_t newline_pos = pending_text.find('\n', line_start);
-
-        if (newline_pos == std::string::npos) break; // no complete line left, the rest is unfinished
-
-        size_t line_length = newline_pos - line_start;
-        std::string line = pending_text.substr(line_start, line_length);
-
-        line_start = newline_pos + 1;
-
-
-        if (!line.empty() && line.back() == '\r') { // pop \r if the line ended in \n\r
-            line.pop_back();
-        }
-
-
-        if (line.empty()) { // ignore empty lines
-            continue;
-        }
-
-        complete_lines.push_back(std::move(line));
-    }
-
-    pending_text.erase(0, line_start); // drop the lines that were handed back, keep the unfinished tail
-
-    return complete_lines;
-}
-
 void GdbHandler::reader_loop() {
-    char buf[4096]; 
+    char buf[4096];
     std::string pending_text; // bytes received that do not yet end in '\n'
 
     while (true) {
@@ -324,25 +325,45 @@ void GdbHandler::reader_loop() {
         }
 
 
+        if (current_read_records.empty()) continue; // only part of a line arrived, nothing to hand over
 
-
-
-        { // SAFE MUTEX LOCK_GUARD SCOPE START 
+        { // SAFE MUTEX LOCK_GUARD SCOPE START
 
             std::scoped_lock<std::mutex> lock(records_mtx_); // shared resource w DrainRecords proccess
 
-            // append current_read_records to records_, if empty it will just .swap()
             auto batch_begin = std::make_move_iterator(current_read_records.begin());
             auto batch_end = std::make_move_iterator(current_read_records.end());
             records_.insert(records_.end(), batch_begin, batch_end);
 
-        } // SAFE MUTEX LOCK_GUARD SCOPE END 
+        } // SAFE MUTEX LOCK_GUARD SCOPE END
+
+        cv_.notify_one(); // wake anyone sleeping in wait_for_records
 
     }
 
-    reader_done_ = true; // read is done, no more bytes left to be read
+    {
+        std::scoped_lock<std::mutex> lock(records_mtx_); // set under the lock so a waiter can't miss it
+        reader_done_ = true;
+    }
+    cv_.notify_all();
 
 }
 
-} // namespace dbg
 
+void GdbHandler::drain_records(std::vector<mi::Record>& out) {
+
+    out.clear();
+
+    std::scoped_lock<std::mutex> lock(records_mtx_); // protecting against a write from readerloop() while draining
+
+    out.swap(records_);
+}
+
+
+bool GdbHandler::wait_for_records(std::chrono::steady_clock::time_point deadline) {
+    std::unique_lock lock(records_mtx_);
+    cv_.wait_until(lock, deadline, [&] { return !records_.empty() || reader_done_; });
+    return !records_.empty();
+}
+
+} // namespace dbg
