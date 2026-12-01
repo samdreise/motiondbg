@@ -11,7 +11,6 @@ set(MOTIONDBG_WARNINGS
 )
 
 
-# ---- motiondbg_core: everything except main.cpp, shared by the app and the tests ----
 
 add_library(motiondbg_core STATIC)
 
@@ -46,14 +45,13 @@ target_compile_features(motiondbg_core PUBLIC cxx_std_23)
 target_compile_options(motiondbg_core PRIVATE ${MOTIONDBG_WARNINGS})
 
 
-# ---- motiondbg: the app ----
 
 add_executable(motiondbg src/main.cpp)
 target_link_libraries(motiondbg PRIVATE motiondbg_core)
 target_compile_options(motiondbg PRIVATE ${MOTIONDBG_WARNINGS})
 
 
-# ---- unit_tests: google test ----
+# UNIT TESTING
 
 enable_testing()
 find_package(GTest REQUIRED)

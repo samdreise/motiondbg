@@ -1,11 +1,13 @@
-#include "debug_engine/stack.h"
-#include "debug_engine/mi3_parsing/key_value.h"
+#include "debug_engine/program_state/stack.h"
+
+#include <iostream>
+#include <stdexcept>
+
+#include "debug_engine/gdb/gdb_interface.h"
+#include "debug_engine/mi3_parsing/key_value_print.h"
+#include "debug_engine/mi3_parsing/record.h"
 #include "utils/string_helpers.h"
 #include "utils/trace.h"
-#include <stdexcept>
-#include "debug_engine/command_template.h"
-#include "gdb_interface.h"
-
 
 namespace dbg {
 
@@ -48,9 +50,9 @@ CallbackCommand StackHandler::get_locals() {
                 locals.emplace(
                     std::move(key),
                     mi::KVNode{                 // value
-                        .key_values = { std::move(kv) },
+                        .key_values = {},
                         .children = {},
-                        .index = { index } ,
+                        .index = {},
                         .expanded = false,
                         .pending = true
                     }
@@ -72,7 +74,7 @@ CallbackCommand StackHandler::get_locals() {
         local_names.reserve(kvp.size());
 
         for (auto& [key, value]: locals) {
-            gdb_interface_.request_command(kvnode_create_root_var(key, value));
+            kv_node_create_root_var(key, value); // calls request command from gdb_interface_
         }
        
         
@@ -93,8 +95,45 @@ mi::KVNode& StackHandler::traverse(std::string local, std::vector<size_t>& index
     return node;
 }
 
+void StackHandler::kv_node_create_root_var(const std::string& name, mi::KVNode& kvnode) {
+
+    Callback callback = [&kvnode, this](const mi::Record& record) {
+        
+        auto sv = mi::take_response_status(record);
+        if (!sv) {
+            utl::trace("Response for 'kvnode_create_root_var' was invalid, response: {}", record.response);
+            return;
+        }
+        utl::trace("OK - Var Created successfully: {}", *sv);
+        
+        kvnode.key_values = mi::parse_key_value_pairs(*sv);
+        if (kvnode.num_children() != 0) {
+            kv_node_get_children(kvnode);
+        }
+
+    };
+    std::string args = "-var-create - * " + name;
+
+    gdb_interface_.request_command({args, callback});
+    
+}
+
+void StackHandler::kv_node_get_children(mi::KVNode& kvnode) {
+    Callback callback = [&kvnode, this](const mi::Record& record) {
+        
+    };
+    std::cout << "HAS " << kvnode.num_children() << " CHILDREN\n";
+    auto name = kvnode.get_value(mi::Key::Name);
+    std::string args = "-var-list-children " + *name;
+
+    
+
+}
+
 void StackHandler::print_locals() {
     for (const auto& [key, node]: locals) { // so htat you know what's happening
+        std::cout<< "[ROOT] KVNode: " << key << "\n";
+
         mi::print_kvnode(node, 0);
     }
 }

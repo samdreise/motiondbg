@@ -1,38 +1,36 @@
 #pragma once
 
-#include <vector>
 #include <string>
 #include <unordered_map>
-#include "mi3_parsing/key_value.h"
-#include "debug_engine/mi3_parsing/record.h"
-#include "debug_engine/gdb_handler.h"
-#include <functional>
-#include "command_template.h"
+#include <vector>
 
+#include "debug_engine/gdb/command_template.h"
+#include "debug_engine/mi3_parsing/key_value.h"
 
 namespace dbg {
 
 class GdbInterface;
+
 class StackHandler {
 public:
     explicit StackHandler(GdbInterface& gdb_interface) : gdb_interface_(gdb_interface) {}
-    CallbackCommand get_locals();
 
-    std::unordered_map<std::string, mi::KVNode> locals;
+    CallbackCommand get_locals();
     void print_locals();
 
     mi::KVNode& traverse(std::string local, std::vector<size_t>& index);
-    
+
+    std::unordered_map<std::string, mi::KVNode> locals;
 
 private:
-    // exp
-    std::unordered_map<std::string, std::vector<size_t>> varmap_;
     size_t get_local_root_var_index(std::string& name);
-
+    void kv_node_create_root_var(const std::string& name, mi::KVNode& kvnode);
+    void kv_node_get_children(mi::KVNode& kvnode);
 
     GdbInterface& gdb_interface_;
 
+    // exp
+    std::unordered_map<std::string, std::vector<size_t>> varmap_;
 };
 
 } // namespace dbg
-
