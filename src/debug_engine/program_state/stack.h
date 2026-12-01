@@ -4,7 +4,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "debug_engine/gdb/command_template.h"
+#include "debug_engine/gdb/callback_commands.h"
 #include "debug_engine/mi3_parsing/key_value.h"
 
 namespace dbg {

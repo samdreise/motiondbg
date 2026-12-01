@@ -21,7 +21,7 @@ target_sources(motiondbg_core PRIVATE
     src/utils/trace.h
 
     #debug_engine/gdb
-    src/debug_engine/gdb/command_template.h
+    src/debug_engine/gdb/callback_commands.h
     src/debug_engine/gdb/gdb_handler.h
     src/debug_engine/gdb/gdb_handler.cpp
     src/debug_engine/gdb/gdb_interface.h

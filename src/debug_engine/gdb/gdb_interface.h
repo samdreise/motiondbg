@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "debug_engine/gdb/command_template.h"
+#include "debug_engine/gdb/callback_commands.h"
 #include "debug_engine/gdb/gdb_handler.h"
 #include "debug_engine/mi3_parsing/record.h"
 #include "debug_engine/program_state/stack.h"
