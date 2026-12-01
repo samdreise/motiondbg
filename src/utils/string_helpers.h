@@ -1,24 +1,20 @@
 #pragma once
 
-#include <string_view>
-#include <string>
-#include <cctype>
-#include <optional>
-#include <memory>
-#include <algorithm>
 #include <cstdint>
-
+#include <optional>
+#include <string>
+#include <string_view>
 
 namespace utl {
 
-/* 
+/*
  * @brief - pass in a string_view to decode one level of MI c-string
- * escaping 
+ * escaping
  *
- * 
- * @usage - pass in a string_view of a record which has it's front and 
+ *
+ * @usage - pass in a string_view of a record which has it's front and
  * back R(") removed - the string literal "Hello, world!\n" is returned
- * by gdb's mi3 interpreter as 
+ * by gdb's mi3 interpreter as
  *
  * "\"Hello, world!\\n\""
  *
@@ -38,14 +34,18 @@ std::optional<std::string> create_unescaped_string(std::string_view sv);
 * @brief - take a quoted field from the front of a string_view and get it as a standalone
 * string view
 *
-* @usage - 
+* @usage -
 *   std::string s = R"("value",key=<...>)"
 *   std::string_view sv = s;
 *   std::string_view retsv = take_quoted_field(s)
-*   
+*
 *   retsv will now have a view of "value" and sv has been consumed until the ','
 */
 std::optional<std::string> take_quoted_field(std::string_view& sv);
+
+
+static inline constexpr size_t kINVALID_NUMERIC_FIELD = SIZE_MAX;
+size_t take_quoted_field_as_size_t(std::string_view &sv);
 
 
 inline bool consume_char(std::string_view& sv, const char c) { // peaks front char and consumes it
@@ -54,27 +54,13 @@ inline bool consume_char(std::string_view& sv, const char c) { // peaks front ch
 }
 
 inline bool consume_key(std::string_view& sv, const std::string_view key) {
-    if (sv.starts_with(key)) { 
-        sv.remove_prefix(key.size()); 
-        return true; 
+    if (sv.starts_with(key)) {
+        sv.remove_prefix(key.size());
+        return true;
     }
     return false;
-    
+
 }
-
-inline std::optional<std::string_view> take_until_char(std::string_view &sv, const char c) {
-    size_t n = sv.find(c);
-    if (n != std::string_view::npos) { 
-        std::string_view substr = sv.substr(0, n); 
-        sv.remove_prefix(n);
-        return substr;
-    }
-    return std::nullopt;
-}
-
-
-static inline constexpr size_t kINVALID_NUMERIC_FIELD = SIZE_MAX;
-size_t take_quoted_field_as_size_t(std::string_view &sv);
 
 inline bool find_and_consume_char(std::string_view& sv, const char c) {
     size_t n = sv.find(c);
@@ -84,6 +70,17 @@ inline bool find_and_consume_char(std::string_view& sv, const char c) {
     }
     return false;
 }
+
+inline std::optional<std::string_view> take_until_char(std::string_view &sv, const char c) {
+    size_t n = sv.find(c);
+    if (n != std::string_view::npos) {
+        std::string_view substr = sv.substr(0, n);
+        sv.remove_prefix(n);
+        return substr;
+    }
+    return std::nullopt;
+}
+
 
 inline bool peek_next_char(std::string_view& sv, const char c) {
     return sv.front() == c;
