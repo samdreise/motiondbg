@@ -31,12 +31,21 @@
     { "name": "release", "configurePreset": "release" },
     { "name": "ci",      "configurePreset": "ci" }
   ],
+  "testPresets": [
+    {
+      "name": "dev",
+      "configurePreset": "dev",
+      "output": { "outputOnFailure": true },
+      "execution": { "timeout": 10 }
+    }
+  ],
   "workflowPresets": [
     {
         "name": "dev",
         "steps": [
             { "type": "configure",  "name": "dev" },
-            { "type": "build",      "name": "dev" }
+            { "type": "build",      "name": "dev" },
+            { "type": "test",       "name": "dev" }
         ]
     }
   ]
