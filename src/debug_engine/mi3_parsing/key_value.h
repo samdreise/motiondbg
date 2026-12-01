@@ -1,10 +1,12 @@
 #pragma once
 
-#include <string_view>
-#include <optional>
-#include <vector>
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <vector>
+
+#include "record.h"
 
 namespace dbg::mi {
 
@@ -16,7 +18,6 @@ enum class Key : uint8_t {
     Type,
     ThreadId,
     HasMore,
-    
 };
 
 struct KeyString {
@@ -24,50 +25,39 @@ struct KeyString {
     std::string_view str;
 };
 
-
-
-struct KeyValue;
+struct KeyValue {
+    Key key;
+    std::string value;
+};
 
 class KVNode {
 public:
     std::vector<KeyValue> key_values;
     std::vector<KVNode> children;
-
     std::vector<size_t> index;
 
     bool expanded;
     bool pending;
 
     std::optional<std::string> get_value(Key key);
+    size_t num_children();
+
     void append_array();
-    
+    bool get_children(const Record& record);
 };
 
-
-struct KeyValue {
-    Key key;
-    std::string value;
-};
-
-
-
-
-
-
-std::optional<Key> take_key(std::string_view& sv);
-
-std::optional<KeyValue> take_key_value(std::string_view& sv);
-
-
-std::vector<KeyValue> parse_key_value_pairs(std::string_view& sv);
-
-void create_child_kv_node(KVNode& parent, std::vector<KeyValue>& key_value_pairs);
 
 std::string key_enum_to_string(Key key);
 
-void print_key_value(const KeyValue& kv);
-void print_key_value_pairs(const KVNode& kvn, size_t indent);
-void print_kvnode(const KVNode& kvn, size_t indent);
 
+std::optional<Key> take_key(std::string_view& sv);
+std::optional<KeyValue> take_key_value(std::string_view& sv);
+std::vector<KeyValue> parse_key_value_pairs(std::string_view& sv);
+
+std::optional<std::string_view> take_array_field(std::string_view& sv);
+std::optional<std::string_view> take_tuple_field(std::string_view& sv);
+
+
+void create_child_kv_node(KVNode& parent, std::vector<KeyValue>& key_value_pairs);
 
 } // namespace dbg::mi

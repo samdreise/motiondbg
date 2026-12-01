@@ -28,6 +28,8 @@ target_sources(motiondbg PRIVATE
     src/debug_engine/mi3_parsing/record.cpp
     src/debug_engine/mi3_parsing/key_value.h
     src/debug_engine/mi3_parsing/key_value.cpp
+    src/debug_engine/mi3_parsing/key_value_print.h
+    src/debug_engine/mi3_parsing/key_value_print.cpp
 
 )
 

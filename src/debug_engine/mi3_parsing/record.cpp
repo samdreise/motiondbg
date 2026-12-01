@@ -60,7 +60,7 @@ Record classify_line(std::string line) {
 
 
 
-std::optional<std::string_view> take_response_status(const Record& record) {
+std::optional<std::string_view> take_response_status(const Record& record) { 
 
     std::string_view sv = record.response;
     sv.remove_prefix(record.cursor);
