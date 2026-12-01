@@ -103,7 +103,7 @@ bool GdbInterface::pump_until_idle(std::chrono::milliseconds timeout) {
 
 
 void GdbInterface::request_locals() {
-    request_command(stack_handler_.get_locals());
+    stack_handler_.request_locals();
 }
 
 } // namespace dbg
