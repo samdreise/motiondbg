@@ -35,7 +35,7 @@ static inline constexpr const char* GDB_MI3_ARGS[] = {
 
 class GdbHandler // Owns the gdb process and the thread that reads its output
 {
-    friend class AsyncCommandHandler;
+    friend class GdbInterface;
 
 public:
 

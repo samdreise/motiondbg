@@ -18,8 +18,8 @@ target_sources(motiondbg PRIVATE
     #debug_engine
     src/debug_engine/gdb_handler.h
     src/debug_engine/gdb_handler.cpp
-    src/debug_engine/async_command_handler.h
-    src/debug_engine/async_command_handler.cpp
+    src/debug_engine/gdb_interface.h
+    src/debug_engine/gdb_interface.cpp
     src/debug_engine/stack.h
     src/debug_engine/stack.cpp
 
