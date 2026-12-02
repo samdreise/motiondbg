@@ -36,7 +36,9 @@ struct Record {
     RecordType type;
     std::optional<size_t> token;
     std::string response;
-    size_t cursor;
+    size_t cursor = 0;
+
+    std::string_view start() const;
 
 };
 
@@ -44,13 +46,15 @@ Record classify_line(std::string line);
 
 /*
  * @brief - Pass in a mi::Record which is expected to return some variation of
- * <token>^done,infomation= to get it's status. Consumes the <token>, carat '^' and
+ * <token>^<key>,infomation= to get it's status. Consumes the <token>, carat '^' and
  * the "done," including the trailing comma
  *
  * @retval *std::string_view IFF the string started with <token>^done, - string_view
  * then spans the remainder of the string with the status being consumed by the function
  *
 */
-std::optional<std::string_view> take_response_status(const Record& record);
+std::optional<std::string_view> record_response_status_ok(const Record& record, std::string key);
+
+
 
 } // namespace dbg::mi

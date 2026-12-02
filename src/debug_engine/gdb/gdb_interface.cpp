@@ -13,7 +13,7 @@ bool GdbInterface::start(const std::string executable) {
     if (!gdb_.start(executable)) return false;
 
     Callback callback = [](const mi::Record& record) {
-        auto s = mi::take_response_status(record);
+        auto s = mi::record_response_status_ok(record, "done,");
         if (!s) {
             utl::trace("ERROR - Invalid response from gdb, form: {} ", record.response);
         } else {

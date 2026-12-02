@@ -94,7 +94,7 @@ size_t KVNode::num_children() {
 }
 
 bool KVNode::get_children(const Record& record) {
-    auto s = take_response_status(record);
+    auto s = record_response_status_ok(record, "done,");
     if (!s) return false;
     std::string_view sv = *s;
 

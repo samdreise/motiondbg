@@ -47,7 +47,7 @@ Record classify_line(std::string line) {
             return record;   //  ie debugged program printing "Hello world" so output is { RecordType::Other, "Hello world" -1 }
     }
     
-    record.cursor = 1;
+    record.cursor = 1; // always pops the front '^' etc off
     if (i > 0) {
         record.token = token;
         record.cursor += i;
@@ -57,17 +57,22 @@ Record classify_line(std::string line) {
 
 }
 
+std::string_view Record::start() const {
+    std::string_view sv = response;
+    sv.remove_prefix(cursor);
+    return sv;
+}
 
 
 
-std::optional<std::string_view> take_response_status(const Record& record) { 
+std::optional<std::string_view> record_response_status_ok(const Record& record, std::string key) { 
+    std::string_view sv = record.start();
 
-    std::string_view sv = record.response;
-    sv.remove_prefix(record.cursor);
-
-    if (!utl::consume_key(sv, "done,")) return std::nullopt;
+    if (!utl::consume_key(sv, key)) return std::nullopt;
 
     return sv;
 }
+
+
 
 } // namespace dbg::mi

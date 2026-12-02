@@ -22,6 +22,7 @@ target_sources(motiondbg_core PRIVATE
 
     #debug_engine/gdb
     src/debug_engine/gdb/callback_commands.h
+    src/debug_engine/gdb/callback_commands.cpp
     src/debug_engine/gdb/gdb_handler.h
     src/debug_engine/gdb/gdb_handler.cpp
     src/debug_engine/gdb/gdb_interface.h
@@ -34,6 +35,8 @@ target_sources(motiondbg_core PRIVATE
     src/debug_engine/mi3_parsing/key_value.cpp
     src/debug_engine/mi3_parsing/key_value_print.h
     src/debug_engine/mi3_parsing/key_value_print.cpp
+    src/debug_engine/mi3_parsing/parse_tree.h
+    src/debug_engine/mi3_parsing/parse_tree.cpp
 
     #debug_engine/program_state
     src/debug_engine/program_state/stack.h
