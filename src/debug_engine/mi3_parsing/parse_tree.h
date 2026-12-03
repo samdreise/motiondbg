@@ -48,7 +48,8 @@ public:
     void parse();
     std::optional<std::string_view> take_svkey();
     std::optional<Value> take_value();
-
+    std::optional<Value> take_tuple();
+    std::optional<Value> take_list();
 
 
 private:
@@ -67,6 +68,7 @@ private:
  *  - nullopt if sv doesn't start with a quote, sv is untouched
  */
 std::optional<std::string_view> handle_string(std::string_view& sv);
+std::optional<std::string_view> handle_tuple(std::string_view& sv);
 
 
 

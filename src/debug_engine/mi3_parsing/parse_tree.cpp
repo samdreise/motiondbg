@@ -55,7 +55,7 @@ std::optional<Value> RecordParser::take_value() {
             return Value{ .data = *sv };
             break; 
         }
-        case '{':
+        case '{': return take_value(); break;
         case '[':
         
 
@@ -69,7 +69,59 @@ std::optional<Value> RecordParser::take_value() {
 }
 
 
+std::optional<Value> RecordParser::take_list() {
+    utl::consume_char(sv_, '[');
+    Value::Tuple list_value;
+    if (utl::consume_char(sv_, ']')) return Value{ std::move(list_value) }; // empty []
 
+    bool keys = utl::peek_next_char(sv_, R"("{[)");
+
+    if (!keys) {
+
+    }
+
+    while(true) {
+        auto key = take_svkey();
+        if (!key) return std::nullopt;
+
+        if (!utl::consume_char(sv_, '='))   return std::nullopt;
+
+        auto value = take_value(); // recursive
+        if (!value) return std::nullopt;
+
+        list_value.push_back({ .svkey = *key, .value = std::move(*value)});
+
+        //continuing cases
+        if (utl::consume_char(sv_, ',')) continue;
+        if (utl::consume_char(sv_, ']')) return Value{ std::move(list_value)}; //END OF LIST
+        return std::nullopt; // fallthough
+    }
+
+}
+
+std::optional<Value> RecordParser::take_tuple() {
+    utl::consume_char(sv_, '{');
+    Value::Tuple tuple_value;
+    if (utl::consume_char(sv_, '}')) return Value{ std::move(tuple_value) }; // empty {}
+
+    while(true) {
+        auto key = take_svkey();
+        if (!key) return std::nullopt;
+
+        if (!utl::consume_char(sv_, '='))   return std::nullopt;
+
+        auto value = take_value(); // recursive
+        if (!value) return std::nullopt;
+
+        tuple_value.push_back({ .svkey = *key, .value = std::move(*value)});
+
+        //continuing cases
+        if (utl::consume_char(sv_, ',')) continue;
+        if (utl::consume_char(sv_, '}')) return Value{ std::move(tuple_value) }; //END OF TUPLE
+        return std::nullopt; // fallthough
+    }
+
+}
 
     
 
@@ -96,6 +148,5 @@ std::optional<std::string_view> handle_string(std::string_view& sv) {
     sv.remove_prefix(i + 1);                          // consume through closing quote
     return contents;
 }
-
 
 } // namespace dbg::mi
