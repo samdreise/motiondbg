@@ -18,6 +18,8 @@
 
 namespace dbg::mi {
 
+template<class... Ts>
+struct overloaded : Ts ... { using Ts::operator()...; };
 
 struct SVKeyValue;
 
@@ -46,7 +48,7 @@ class RecordParser {
 public:
     RecordParser(const Record& record, const char* status_key);
 
-    std::optional<SVKeyValue> take_svkey_value();
+    std::optional<SVKeyValue> take_svkeyvalue_pair();
 
     // taking a key from key=[{"value"}] 
     std::optional<std::string_view> take_svkey();
@@ -61,9 +63,14 @@ public:
     std::optional<Value> take_string(); // ignores any escaped \" quotes to find actual field terminating " quote
 
 
+    void print_tree();
 private:
+    void print_svkeyvalue(const SVKeyValue& svkvp, size_t indent) const;
+    void print_string(const SVKeyValue svkvp, size_t indent) const;
+    void print_list(const SVKeyValue svkvp, size_t indent) const;
+    void print_tuple(const SVKeyValue svkvp, size_t index) const;
 
-
+    Value::Tuple tree_;
     std::string_view sv_;
 };
 
@@ -76,8 +83,6 @@ private:
  * @retval - strings raw contents if valid, with string and closing quote popped off front 
  *  - nullopt if sv doesn't start with a quote, sv is untouched
  */
-std::optional<std::string_view> handle_string(std::string_view& sv);
-std::optional<std::string_view> handle_tuple(std::string_view& sv);
 
 
 

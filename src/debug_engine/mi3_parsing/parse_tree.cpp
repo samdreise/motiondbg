@@ -1,4 +1,5 @@
 #include "parse_tree.h"
+#include <iostream>
 #include "debug_engine/mi3_parsing/record.h"
 #include "utils/string_helpers.h"
 
@@ -19,9 +20,18 @@ RecordParser::RecordParser(const Record& record, const char* status_key) {
     if (!s) { sv_ = record.response; }
     sv_ = *s;
     utl::trace("[LOG] RecordParser::RecordParser() >> Status OK!");
+    
+    while(!sv_.empty()) {
+        auto svkvp = take_svkeyvalue_pair();
+        if (!svkvp) break;
+        tree_.push_back(*svkvp);
+    }
+    
 }
 
-std::optional<SVKeyValue> RecordParser::take_svkey_value() {
+
+
+std::optional<SVKeyValue> RecordParser::take_svkeyvalue_pair() {
     auto key = take_svkey();
     if (!key) return std::nullopt;
 
@@ -30,10 +40,11 @@ std::optional<SVKeyValue> RecordParser::take_svkey_value() {
     auto value = take_value();
     if (!value) return std::nullopt;
 
+    utl::consume_char(sv_, ',');
+
     utl::trace("Current AFTER take_svkey_value: {}", sv_);
     return SVKeyValue{ .svkey = *key, .value = std::move(*value)};
 }
-
 
 std::optional<std::string_view> RecordParser::take_svkey() {
     auto sv = utl::take_until_char(sv_, '=');
@@ -163,5 +174,50 @@ std::optional<Value> RecordParser::take_string() {
     
     return Value{ contents };
 }
+
+
+
+void RecordParser::print_tree() {
+
+    for (const auto& svkvp : tree_) {
+        print_svkeyvalue(svkvp, 0);
+    }
+}
+
+void print_value(const Value& v, size_t indent) {
+    std::string pad(indent, ' ');
+    std::string inner_pad(indent + 1, ' ');
+
+    if (v.is_string()) {
+        std::cout << *v.as_string() << '\n';
+    }
+
+    if (v.is_list()) {
+        std::cout << "[\n";
+        for ( const auto& value : *v.as_list()) {
+            std::cout << inner_pad;
+            print_value(value, indent + 1);
+        }
+        std::cout << pad << "]\n";
+    }
+
+    if (v.is_tuple()) {
+        std::cout << "{\n";
+        for ( const auto& svkeyvalue : *v.as_tuple()) {
+            std::cout << inner_pad << svkeyvalue.svkey << "=";
+            print_value(svkeyvalue.value, indent + 1);
+        }
+        std::cout << pad << "}\n";
+    }
+}
+
+void RecordParser::print_svkeyvalue(const SVKeyValue& svkvp, size_t indent) const {
+    std::string pad(indent, ' ');
+    std::cout << pad << svkvp.svkey << "=";
+    print_value(svkvp.value, indent);
+
+}
+
+
 
 } // namespace dbg::mi
