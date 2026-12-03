@@ -31,12 +31,14 @@ target_sources(motiondbg_core PRIVATE
     #debug_engine/mi3_parsing
     src/debug_engine/mi3_parsing/record.h
     src/debug_engine/mi3_parsing/record.cpp
-    #src/debug_engine/mi3_parsing/key_value.h
-    #src/debug_engine/mi3_parsing/key_value.cpp
+    src/debug_engine/mi3_parsing/key_value.h
+    src/debug_engine/mi3_parsing/key_value.cpp
     #src/debug_engine/mi3_parsing/key_value_print.h
     #src/debug_engine/mi3_parsing/key_value_print.cpp
     src/debug_engine/mi3_parsing/parse_tree.h
     src/debug_engine/mi3_parsing/parse_tree.cpp
+    src/debug_engine/mi3_parsing/kv_node.h
+    src/debug_engine/mi3_parsing/kv_node.cpp
 
     #debug_engine/program_state
     #src/debug_engine/program_state/stack.h

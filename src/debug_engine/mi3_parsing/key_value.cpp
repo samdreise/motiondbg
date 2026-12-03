@@ -9,14 +9,16 @@
 namespace dbg::mi {
 
 //entries are in the same order as the Key enum to ensure kKeysAsStrings[i].key == Key(i).
-static constexpr std::array<KeyString, 7> kKeysAsStrings = {{
-    { .key = Key::Name,     .str = "name"      },
-    { .key = Key::Exp,      .str = "exp"       },
-    { .key = Key::NumChild, .str = "numchild"  },
-    { .key = Key::Value,    .str = "value"     },
-    { .key = Key::Type,     .str = "type"      },
-    { .key = Key::ThreadId, .str = "thread-id" },
-    { .key = Key::HasMore,  .str = "has_more"  },
+static constexpr std::array<KeyString, 9> kKeysAsStrings = {{
+    { .key = Key::Name,         .str = "name"      },
+    { .key = Key::Exp,          .str = "exp"       },
+    { .key = Key::NumChild,     .str = "numchild"  },
+    { .key = Key::Value,        .str = "value"     },
+    { .key = Key::Type,         .str = "type"      },
+    { .key = Key::ThreadId,     .str = "thread-id" },
+    { .key = Key::HasMore,      .str = "has_more"  },
+    { .key = Key::DisplayHint,  .str = "displayhint"  },
+    { .key = Key::Dynamic,      .str = "dynamic"  },
 }};
 
 static_assert([] {
@@ -28,7 +30,7 @@ static_assert([] {
 
 
 // Exact match of a field name ("numchild") to its Key.
-static constexpr std::optional<Key> string_to_key(std::string_view str) {
+std::optional<Key> string_to_key(std::string_view str) {
     for (const KeyString& ks : kKeysAsStrings) {
         if (ks.str == str) return ks.key;
     }
@@ -43,6 +45,7 @@ std::string key_enum_to_string(Key key) {
 }
 
 
+/*
 std::optional<Key> take_key(std::string_view& sv) {
     auto key = utl::take_until_char(sv, '=');
     if (!key) return std::nullopt;
@@ -77,7 +80,7 @@ std::vector<KVString> parse_key_value_pairs(std::string_view& sv) {
 
     return key_value_pairs;
 }
-
+*/
 
 
 } // namespace dbg::mi

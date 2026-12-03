@@ -18,8 +18,6 @@
 
 namespace dbg::mi {
 
-template<class... Ts>
-struct overloaded : Ts ... { using Ts::operator()...; };
 
 struct SVKeyValue;
 
@@ -37,6 +35,7 @@ struct Value {
     const Tuple*            as_tuple()  const { return std::get_if<Tuple>(&data); }
 
     const Value* find(std::string_view key) const;   // nullptr if missing
+    
 };
 
 struct SVKeyValue {
@@ -44,9 +43,10 @@ struct SVKeyValue {
     Value value;
 };
 
+
 class RecordParser {
 public:
-    RecordParser(const Record& record, const char* status_key);
+    RecordParser(Record& record, const char* status_key);
 
     std::optional<SVKeyValue> take_svkeyvalue_pair();
 
@@ -61,17 +61,20 @@ public:
     std::optional<Value> take_list();   // handles both [key="value1",key="value2"] where key == key, and some ["value1","value2"] where there is no key 
 
     std::optional<Value> take_string(); // ignores any escaped \" quotes to find actual field terminating " quote
-
+    
+    const Value& get() const { return tree_; }
 
     void print_tree();
+
 private:
     void print_svkeyvalue(const SVKeyValue& svkvp, size_t indent) const;
     void print_string(const SVKeyValue svkvp, size_t indent) const;
     void print_list(const SVKeyValue svkvp, size_t indent) const;
     void print_tuple(const SVKeyValue svkvp, size_t index) const;
 
-    Value::Tuple tree_;
     std::string_view sv_;
+    Value tree_;
+    Record record_;
 };
 
 

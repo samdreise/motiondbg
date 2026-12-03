@@ -1,11 +1,12 @@
 #include <chrono>
 #include <iostream>
 #include <thread>
+#include "debug_engine/mi3_parsing/key_value.h"
 #include "debug_engine/mi3_parsing/parse_tree.h"
 #include "utils/string_helpers.h"
 #include "test_mi_line_sender.h"
 #include "debug_engine/mi3_parsing/record.h"
-
+#include "debug_engine/mi3_parsing/kv_node.h"
 //using namespace std::chrono_literals;
 
 
@@ -30,7 +31,24 @@ int main() {
     std::cout << '\n';
     record_parser.print_tree();
 
+    const auto& children = *record_parser.get().find("children");
+
+    std::vector<KVNode> nodes;
+    for (const auto& child : *children.as_list()) {
+
+        KVNode kvnode(*child.as_tuple());
+        for (const auto& kv : kvnode.key_values ) std::cout << "KVNode: "<< key_enum_to_string(kv.key) << "=" << kv.value << "\n";
+
+        for (const auto& elems : *child.as_tuple()) {
+            std::cout << elems.svkey << "=" << *elems.value.as_string() << "\n";
+        }
+    }
     
+
+
+    
+    return 0;
+
 
     
 

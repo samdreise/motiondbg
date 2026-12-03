@@ -1,9 +1,13 @@
 #include "parse_tree.h"
 #include <iostream>
+#include <cassert>
 #include "debug_engine/mi3_parsing/record.h"
 #include "utils/string_helpers.h"
 
 namespace dbg::mi {
+
+
+
 
 const Value* Value::find(std::string_view key) const {
     if (const Tuple* t = as_tuple()) { // only valid call if value is a list
@@ -15,16 +19,21 @@ const Value* Value::find(std::string_view key) const {
     return nullptr;
 }
 
-RecordParser::RecordParser(const Record& record, const char* status_key) {
-    auto s = record_response_status_ok(record, status_key);
-    if (!s) { sv_ = record.response; }
+RecordParser::RecordParser(Record& record, const char* status_key) : record_(std::move(record)) {
+    
+    auto s = record_response_status_ok(record_, status_key);
+    if (!s) { sv_ = record_.response; }
     sv_ = *s;
     utl::trace("[LOG] RecordParser::RecordParser() >> Status OK!");
     
+    auto& tree = tree_.data.emplace<Value::Tuple>();
+
     while(!sv_.empty()) {
         auto svkvp = take_svkeyvalue_pair();
+
         if (!svkvp) break;
-        tree_.push_back(*svkvp);
+
+        tree.push_back(std::move(*svkvp));
     }
     
 }
@@ -178,10 +187,12 @@ std::optional<Value> RecordParser::take_string() {
 
 
 void RecordParser::print_tree() {
+    const auto& tree = std::get<Value::Tuple>(tree_.data);
 
-    for (const auto& svkvp : tree_) {
+    for (const auto& svkvp : tree) {
         print_svkeyvalue(svkvp, 0);
     }
+
 }
 
 void print_value(const Value& v, size_t indent) {
