@@ -4,7 +4,7 @@
 
 namespace dbg::mi {
 
-void print_key_value(const KeyValue& kv) {
+void print_key_value(const KVString& kv) {
     std::string key = key_enum_to_string(kv.key);
     std::cout << key << ": " << kv.value << "\n";
 }

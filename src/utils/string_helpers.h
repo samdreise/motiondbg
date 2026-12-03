@@ -81,7 +81,6 @@ inline std::optional<std::string_view> take_until_char(std::string_view &sv, con
     return std::nullopt;
 }
 
-
 inline bool peek_next_char(std::string_view& sv, const char c) {
     return sv.front() == c;
 }

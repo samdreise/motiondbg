@@ -47,7 +47,7 @@ void StackHandler::on_locals_listed(const mi::Record& record) {
     utl::trace("contents: {}", *local_names_array);
 
     // get a list of the name="varname" key value pairs - full list's values then all correspond the all the top-layer local names
-    std::vector<mi::KeyValue> kvp = mi::parse_key_value_pairs(*local_names_array);
+    std::vector<mi::KVString> kvp = mi::parse_key_value_pairs(*local_names_array);
     locals.reserve(kvp.size());
 
     // add in each local as a key without a value (for now) - the value (the local KVNode itself) will be filled by the request_var_create(local_name) call

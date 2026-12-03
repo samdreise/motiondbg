@@ -5,20 +5,70 @@
 #include "utils/trace.h"
 #include <string_view>
 #include <string>
+#include <cstdint>
 #include "record.h"
+#include <string>
+#include <variant>
+#include <vector>
+#include <unordered_map>
+
+
+
 
 
 namespace dbg::mi {
 
-class ParseTree {
+
+struct SVKeyValue;
+
+struct Value {
+    using List =  std::vector<Value>;
+    using Tuple = std::vector<SVKeyValue>;
+    std::variant<std::monostate, std::string_view, List, Tuple> data;
+
+    bool is_string()    const { return std::holds_alternative<std::string_view>(data); }
+    bool is_tuple()     const { return std::holds_alternative<Tuple>(data); }
+    bool is_list()      const { return std::holds_alternative<List>(data); }
+
+    const std::string_view* as_string() const { return std::get_if<std::string_view>(&data); }
+    const List*             as_list()   const { return std::get_if<List>(&data); }
+    const Tuple*            as_tuple()  const { return std::get_if<Tuple>(&data); }
+
+    const Value* find(std::string_view key) const;   // nullptr if missing
+};
+
+struct SVKeyValue {
+    std::string_view svkey;
+    Value value;
+};
+
+class RecordParser {
 public:
-    ParseTree(const dbg::mi::Record& record) : recordsv_(record.start()) {}
+    RecordParser(const Record& record, const char* status_key);
+    void parse();
+    std::optional<std::string_view> take_svkey();
+    std::optional<Value> take_value();
+
+
 
 private:
-    std::string_view recordsv_;
-    size_t cursor_ = 0;
-    
+
+
+    std::string_view sv_;
 };
+
+
+/*
+ * @brief - take quoted MI c-string from sv's front and return a view of the string's raw contents
+ *
+ *   sv = "\"hi\"",rest     -> returns \"hi\"    and sv is now: ,rest
+ *
+ * @retval - strings raw contents if valid, with string and closing quote popped off front 
+ *  - nullopt if sv doesn't start with a quote, sv is untouched
+ */
+std::optional<std::string_view> handle_string(std::string_view& sv);
+
+
 
 } // namespace dbg::mi
 

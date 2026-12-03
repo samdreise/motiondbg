@@ -50,8 +50,8 @@ std::optional<Key> take_key(std::string_view& sv) {
     return string_to_key(*key);
 }
 
-std::optional<KeyValue> take_key_value(std::string_view& sv) {
-    KeyValue kv;
+std::optional<KVString> take_key_value(std::string_view& sv) {
+    KVString kv;
     auto key = take_key(sv);
     if (!key) return std::nullopt;
 
@@ -60,11 +60,11 @@ std::optional<KeyValue> take_key_value(std::string_view& sv) {
     auto value = utl::take_quoted_field(sv);
     if (!value) return std::nullopt;
 
-    return KeyValue{ .key = *key, .value = std::move(*value) };
+    return KVString{ .key = *key, .value = std::move(*value) };
 }
 
-std::vector<KeyValue> parse_key_value_pairs(std::string_view& sv) {
-    std::vector<KeyValue> key_value_pairs;
+std::vector<KVString> parse_key_value_pairs(std::string_view& sv) {
+    std::vector<KVString> key_value_pairs;
 
     while (!sv.empty()) {
         auto kv = take_key_value(sv);
@@ -79,47 +79,5 @@ std::vector<KeyValue> parse_key_value_pairs(std::string_view& sv) {
 }
 
 
-std::optional<std::string> KVNode::get_value(Key key) {
-    for (const auto& kv : key_values) {
-        if (kv.key == key) return kv.value;
-    }
-    return std::nullopt;
-}
-
-size_t KVNode::num_children() {
-    auto numchild = get_value(Key::NumChild);
-    if (!numchild) return 0;
-
-    return static_cast<size_t>(std::stoi(*numchild));
-}
-
-bool KVNode::get_children(const Record& record) {
-    auto s = record_response_status_ok(record, "done,");
-    if (!s) return false;
-    std::string_view sv = *s;
-
-    auto kv = take_key_value(sv);
-    if (!kv || kv->key != mi::Key::NumChild) return false;
-
-    auto numchild = static_cast<size_t>(std::stoi(kv->value));
-    if (!utl::consume_char(sv, ',')) return false;
-
-    std::cout << "NumChild: " << numchild << "\n";
-    std::cout << sv << "\n";
-
-    return true;
-}
-
-
-void create_child_kv_node(KVNode& parent, std::vector<KeyValue>& key_value_pairs) {
-    auto index = parent.index;
-    index.push_back(parent.children.size());    // size pre increment corresponds to base 0 vector accessing index
-
-    parent.children.emplace_back(KVNode{ .key_values = std::move(key_value_pairs),
-                                         .children = {},
-                                         .index = std::move(index),
-                                         .expanded = false,
-                                         .pending = false });
-}
 
 } // namespace dbg::mi

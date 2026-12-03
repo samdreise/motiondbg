@@ -1,6 +1,7 @@
 #include <chrono>
 #include <iostream>
 #include <thread>
+#include "debug_engine/mi3_parsing/parse_tree.h"
 #include "utils/string_helpers.h"
 #include "test_mi_line_sender.h"
 #include "debug_engine/mi3_parsing/record.h"
@@ -12,20 +13,16 @@
 
 using namespace dbg::mi;
 int main() {
-    TestMiLineSender sender("tests/debug_engine/mi3_parsing/milines.txt");
-    std::string s = sender.gets();
-    
-    sender.list();
-    
-    Record record = classify_line(s);
+    /*
+    const std::string_view tests[] = {
+        R"("\"hello\"",rest)",     // escaped quotes inside
+        R"("C:\\dir\\",rest)",     // ends in an escaped backslash: \\ then the real closing "
+        R"("",rest)",              // empty string
+        R"("no closing quote)",    // malformed -> nullopt
+    };
+    */
 
-    auto sv = record_response_status_ok(record, "done,");
-    if (!sv) {
-        utl::trace("Record was malformed: {}", record.response);
-        return 1;
-    }
-
-    utl::trace("Record good: {}", *sv);
+    
 
     
 
