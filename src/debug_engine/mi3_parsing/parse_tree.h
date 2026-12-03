@@ -45,11 +45,20 @@ struct SVKeyValue {
 class RecordParser {
 public:
     RecordParser(const Record& record, const char* status_key);
-    void parse();
+
+    std::optional<SVKeyValue> take_svkey_value();
+
+    // taking a key from key=[{"value"}] 
     std::optional<std::string_view> take_svkey();
-    std::optional<Value> take_value();
-    std::optional<Value> take_tuple();
-    std::optional<Value> take_list();
+
+    // take a value
+    std::optional<Value> take_value(); // calls either take tuple, list or string depending on sv_.front()
+
+    std::optional<Value> take_tuple();  // handles any {key1="value",key2=["value2","value3"]}
+
+    std::optional<Value> take_list();   // handles both [key="value1",key="value2"] where key == key, and some ["value1","value2"] where there is no key 
+
+    std::optional<Value> take_string(); // ignores any escaped \" quotes to find actual field terminating " quote
 
 
 private:

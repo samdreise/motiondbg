@@ -22,6 +22,13 @@ int main() {
     };
     */
 
+    std::string line = R"(2^done,numchild="1",children=[child={name="var1.public",exp="public",numchild="4",value="",thread-id="1"}],has_more="0")";
+    Record record = classify_line(line);
+
+    RecordParser record_parser(record, "done,");
+    record_parser.take_svkey_value();
+    record_parser.take_svkey_value();
+
     
 
     
