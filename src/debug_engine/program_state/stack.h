@@ -5,6 +5,8 @@
 #include <vector>
 
 #include "debug_engine/mi3_parsing/key_value.h"
+#include "debug_engine/mi3_parsing/kv_node.h"
+#include "debug_engine/mi3_parsing/parse_tree.h"
 
 namespace dbg {
 
@@ -22,7 +24,7 @@ public:
     std::unordered_map<std::string, mi::KVNode> locals;
 
 private:
-    void on_locals_listed(const mi::Record& record);
+    void on_locals_listed(mi::Record& record);
 
     void request_var_create(const std::string& local_name);
     void on_var_created(const std::string& local_name, const mi::Record& record);

@@ -48,6 +48,10 @@ class RecordParser {
 public:
     RecordParser(Record& record, const char* status_key);
 
+    explicit operator bool() {
+        return valid_;
+    }
+
     std::optional<SVKeyValue> take_svkeyvalue_pair();
 
     // taking a key from key=[{"value"}] 
@@ -75,6 +79,7 @@ private:
     std::string_view sv_;
     Value tree_;
     Record record_;
+    bool valid_ = false;
 };
 
 

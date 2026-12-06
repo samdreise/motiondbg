@@ -21,28 +21,28 @@ target_sources(motiondbg_core PRIVATE
     src/utils/trace.h
 
     #debug_engine/gdb
-    #src/debug_engine/gdb/callback_commands.h
-    #src/debug_engine/gdb/callback_commands.cpp
-    #src/debug_engine/gdb/gdb_handler.h
-    #src/debug_engine/gdb/gdb_handler.cpp
-    #src/debug_engine/gdb/gdb_interface.h
-    #src/debug_engine/gdb/gdb_interface.cpp
+    src/debug_engine/gdb/callback_commands.h
+    src/debug_engine/gdb/callback_commands.cpp
+    src/debug_engine/gdb/gdb_handler.h
+    src/debug_engine/gdb/gdb_handler.cpp
+    src/debug_engine/gdb/gdb_interface.h
+    src/debug_engine/gdb/gdb_interface.cpp
 
     #debug_engine/mi3_parsing
     src/debug_engine/mi3_parsing/record.h
     src/debug_engine/mi3_parsing/record.cpp
     src/debug_engine/mi3_parsing/key_value.h
     src/debug_engine/mi3_parsing/key_value.cpp
-    #src/debug_engine/mi3_parsing/key_value_print.h
-    #src/debug_engine/mi3_parsing/key_value_print.cpp
+    src/debug_engine/mi3_parsing/key_value_print.h
+    src/debug_engine/mi3_parsing/key_value_print.cpp
     src/debug_engine/mi3_parsing/parse_tree.h
     src/debug_engine/mi3_parsing/parse_tree.cpp
     src/debug_engine/mi3_parsing/kv_node.h
     src/debug_engine/mi3_parsing/kv_node.cpp
 
     #debug_engine/program_state
-    #src/debug_engine/program_state/stack.h
-    #src/debug_engine/program_state/stack.cpp
+    src/debug_engine/program_state/stack.h
+    src/debug_engine/program_state/stack.cpp
 )
 
 target_include_directories(motiondbg_core PUBLIC src)

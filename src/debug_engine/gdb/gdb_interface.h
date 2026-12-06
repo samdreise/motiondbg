@@ -41,7 +41,7 @@ public:
 private:
 
     void send_commands();
-    void handle_response(const mi::Record& record);
+    void handle_response(mi::Record& record);
 
 
     GdbHandler gdb_;

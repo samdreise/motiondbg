@@ -9,7 +9,7 @@
 
 namespace dbg {
 
-using Callback = std::function<void(const mi::Record& record)>;
+using Callback = std::function<void(mi::Record& record)>;
 
 struct Command {
 
@@ -17,7 +17,6 @@ struct Command {
     std::optional<size_t> token;
 
 };
-
 
 struct CallbackCommand {
 

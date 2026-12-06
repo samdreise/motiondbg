@@ -35,9 +35,10 @@ RecordParser::RecordParser(Record& record, const char* status_key) : record_(std
 
         tree.push_back(std::move(*svkvp));
     }
+
+    valid_ = true; // TODO - make it actually valid
     
 }
-
 
 
 std::optional<SVKeyValue> RecordParser::take_svkeyvalue_pair() {
@@ -184,8 +185,6 @@ std::optional<Value> RecordParser::take_string() {
     return Value{ contents };
 }
 
-
-
 void RecordParser::print_tree() {
     const auto& tree = std::get<Value::Tuple>(tree_.data);
 
@@ -228,7 +227,5 @@ void RecordParser::print_svkeyvalue(const SVKeyValue& svkvp, size_t indent) cons
     print_value(svkvp.value, indent);
 
 }
-
-
 
 } // namespace dbg::mi

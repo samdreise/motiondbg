@@ -1,10 +1,13 @@
+
+
 #include "debug_engine/mi3_parsing/key_value_print.h"
+#include "debug_engine/mi3_parsing/key_value.h"
 
 #include <iostream>
 
 namespace dbg::mi {
 
-void print_key_value(const KVString& kv) {
+void print_key_value(const KeyValueString& kv) {
     std::string key = key_enum_to_string(kv.key);
     std::cout << key << ": " << kv.value << "\n";
 }

@@ -21,7 +21,10 @@ bool GdbInterface::start(const std::string executable) {
         }
     };
 
+
     request_command({"-break-insert main", callback});
+    request_command({"-enable-pretty-printing", nullptr});
+
     request_command({"-exec-run", [](const mi::Record& record) {
         std::string_view sv = record.response;
         sv.remove_prefix(record.cursor);
@@ -54,31 +57,29 @@ void GdbInterface::send_commands() {
     command_send_queue_.clear();
 }
 
-
-void GdbInterface::handle_response(const mi::Record& record) {
+void GdbInterface::handle_response(mi::Record& record) {
     if (record.token) {
         auto it = pending_callback_events_.find(*record.token);
         if (it != pending_callback_events_.end()) {
-            // take the callback out BEFORE calling it: the callback is free to request_command()
-            // (which modifies this map) without us holding an iterator into it
             Callback callback = std::move(it->second);
             pending_callback_events_.erase(it);
+
             if (callback) callback(record);
+
             return;
         }
     }
 
-    // untokened (async/stream) or unknown token: future home of *stopped / =thread-created handling
 }
-
 
 void GdbInterface::pump() {
     send_commands();                 // anything queued since last pump (incl. by callbacks)
 
     gdb_.drain_records(responses_);      // grab everything the reader thread collected
-    for (const mi::Record& record : responses_) {
+    for (mi::Record& record : responses_) {
         handle_response(record);
     }
+
     responses_.clear();
 
     send_commands();                 // follow-ups requested by callbacks go out immediately
@@ -88,7 +89,6 @@ bool GdbInterface::idle() const {
     return command_send_queue_.empty() && pending_callback_events_.empty();
 }
 
-
 bool GdbInterface::pump_until_idle(std::chrono::milliseconds timeout) {
     const auto deadline = Clock::now() + timeout;
 
@@ -96,7 +96,7 @@ bool GdbInterface::pump_until_idle(std::chrono::milliseconds timeout) {
         pump();
         if (idle()) return true;
 
-        // sleep until the reader thread has something for us (or deadline / gdb died)
+        // sleep until read thread returns
         if (!gdb_.wait_for_records(deadline)) return false;
     }
 }
