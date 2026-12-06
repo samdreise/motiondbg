@@ -21,7 +21,6 @@ bool GdbInterface::start(const std::string executable) {
         }
     };
 
-
     request_command({"-break-insert main", callback});
     request_command({"-enable-pretty-printing", nullptr});
 
@@ -37,24 +36,28 @@ bool GdbInterface::start(const std::string executable) {
     return true; // commands are queued; the next pump() sends them
 }
 
-
 void GdbInterface::request_command(CallbackCommand callback_command) {
     size_t token = token_++;
 
     // track EVERY token, even with no callback, so idle() knows a reply is still outstanding
     pending_callback_events_.emplace(token, std::move(callback_command.callback));
     command_send_queue_.emplace_back(std::move(callback_command.command.args), token);
-}
 
+}
 
 void GdbInterface::send_commands() {
     for (const auto& command : command_send_queue_) {
         if (!gdb_.send_command(command.args, command.token)) {
             utl::trace("GDBINTERFACE: send failed (gdb gone?) - dropping: {}", command.args);
+
             pending_callback_events_.erase(*command.token); // nobody will ever answer it
         }
     }
     command_send_queue_.clear();
+}
+
+void GdbInterface::add_test_reponse_to_command(mi::Record record) {
+    responses_.emplace_back(std::move(record));
 }
 
 void GdbInterface::handle_response(mi::Record& record) {
@@ -69,7 +72,6 @@ void GdbInterface::handle_response(mi::Record& record) {
             return;
         }
     }
-
 }
 
 void GdbInterface::pump() {
@@ -78,6 +80,7 @@ void GdbInterface::pump() {
     gdb_.drain_records(responses_);      // grab everything the reader thread collected
     for (mi::Record& record : responses_) {
         handle_response(record);
+
     }
 
     responses_.clear();
@@ -100,7 +103,6 @@ bool GdbInterface::pump_until_idle(std::chrono::milliseconds timeout) {
         if (!gdb_.wait_for_records(deadline)) return false;
     }
 }
-
 
 void GdbInterface::request_locals() {
     stack_handler_.request_locals();

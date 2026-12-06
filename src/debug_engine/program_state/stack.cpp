@@ -6,7 +6,7 @@
 #include "debug_engine/gdb/gdb_interface.h"
 #include "debug_engine/mi3_parsing/key_value.h"
 #include "debug_engine/mi3_parsing/key_value_print.h"
-#include "debug_engine/mi3_parsing/parse_tree.h"
+#include "debug_engine/mi3_parsing/record_parser.h"
 #include "debug_engine/mi3_parsing/record.h"
 #include "utils/string_helpers.h"
 #include "utils/trace.h"

@@ -35,8 +35,8 @@ target_sources(motiondbg_core PRIVATE
     src/debug_engine/mi3_parsing/key_value.cpp
     src/debug_engine/mi3_parsing/key_value_print.h
     src/debug_engine/mi3_parsing/key_value_print.cpp
-    src/debug_engine/mi3_parsing/parse_tree.h
-    src/debug_engine/mi3_parsing/parse_tree.cpp
+    src/debug_engine/mi3_parsing/record_parser.h
+    src/debug_engine/mi3_parsing/record_parser.cpp
     src/debug_engine/mi3_parsing/kv_node.h
     src/debug_engine/mi3_parsing/kv_node.cpp
 
@@ -65,9 +65,13 @@ add_executable(unit_tests
     tests/utils/string_helpers_test.cpp
     tests/debug_engine/mi3_parsing/record_test.cpp
     tests/debug_engine/mi3_parsing/key_value_test.cpp
+    tests/debug_engine/mi3_parsing/record_parser_tests.cpp
 )
 target_link_libraries(unit_tests PRIVATE motiondbg_core GTest::gtest_main)
 target_compile_options(unit_tests PRIVATE ${MOTIONDBG_WARNINGS})
+target_compile_definitions(unit_tests PRIVATE
+    MILINES_PATH="${CMAKE_SOURCE_DIR}/tests/debug_engine/mi3_parsing/milines.txt"
+)
 
 include(GoogleTest)
 gtest_discover_tests(unit_tests)

@@ -1,8 +1,9 @@
-#include "parse_tree.h"
+#include "record_parser.h"
 #include <iostream>
 #include <cassert>
 #include "debug_engine/mi3_parsing/record.h"
 #include "utils/string_helpers.h"
+#include "utils/trace.h"
 
 namespace dbg::mi {
 
@@ -39,7 +40,6 @@ RecordParser::RecordParser(Record& record, const char* status_key) : record_(std
     valid_ = true; // TODO - make it actually valid
     
 }
-
 
 std::optional<SVKeyValue> RecordParser::take_svkeyvalue_pair() {
     auto key = take_svkey();

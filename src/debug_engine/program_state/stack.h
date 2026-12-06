@@ -6,7 +6,7 @@
 
 #include "debug_engine/mi3_parsing/key_value.h"
 #include "debug_engine/mi3_parsing/kv_node.h"
-#include "debug_engine/mi3_parsing/parse_tree.h"
+#include "debug_engine/mi3_parsing/record_parser.h"
 
 namespace dbg {
 

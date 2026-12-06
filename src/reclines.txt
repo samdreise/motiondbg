@@ -1,0 +1,1 @@
+^done,bkpt={number="1",type="breakpoint",disp="keep",enabled="y",addr="0x00000000000021f5",func="main()",file="target.cpp",fullname="/home/sjd/Projects/motiondbg/debug_target/target.cpp",line="19",thread-groups=["i1"],times="0",original-location="main"}

@@ -45,42 +45,4 @@ std::string key_enum_to_string(Key key) {
 }
 
 
-/*
-std::optional<Key> take_key(std::string_view& sv) {
-    auto key = utl::take_until_char(sv, '=');
-    if (!key) return std::nullopt;
-
-    return string_to_key(*key);
-}
-
-std::optional<KVString> take_key_value(std::string_view& sv) {
-    KVString kv;
-    auto key = take_key(sv);
-    if (!key) return std::nullopt;
-
-    if (!utl::consume_char(sv, '=')) return std::nullopt;
-
-    auto value = utl::take_quoted_field(sv);
-    if (!value) return std::nullopt;
-
-    return KVString{ .key = *key, .value = std::move(*value) };
-}
-
-std::vector<KVString> parse_key_value_pairs(std::string_view& sv) {
-    std::vector<KVString> key_value_pairs;
-
-    while (!sv.empty()) {
-        auto kv = take_key_value(sv);
-        if (!kv) break;
-
-        key_value_pairs.push_back(*kv);
-
-        if (!utl::consume_char(sv, ',')) break;
-    }
-
-    return key_value_pairs;
-}
-*/
-
-
 } // namespace dbg::mi

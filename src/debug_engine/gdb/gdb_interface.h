@@ -24,6 +24,7 @@ public:
     bool start(const std::string executable);
 
     void request_command(CallbackCommand callback_command);
+    void add_test_reponse_to_command(mi::Record record);
 
     // Non-blocking. Call once per loop iteration: sends queued commands,
     // drains whatever gdb has said, and runs the matching callbacks.

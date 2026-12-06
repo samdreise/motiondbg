@@ -1,16 +1,10 @@
 #pragma once
 
 
-#include "utils/string_helpers.h"
-#include "utils/trace.h"
 #include <string_view>
-#include <string>
-#include <cstdint>
 #include "record.h"
-#include <string>
 #include <variant>
 #include <vector>
-#include <unordered_map>
 
 
 
@@ -57,6 +51,7 @@ public:
     // taking a key from key=[{"value"}] 
     std::optional<std::string_view> take_svkey();
 
+
     // take a value
     std::optional<Value> take_value(); // calls either take tuple, list or string depending on sv_.front()
 
@@ -65,7 +60,8 @@ public:
     std::optional<Value> take_list();   // handles both [key="value1",key="value2"] where key == key, and some ["value1","value2"] where there is no key 
 
     std::optional<Value> take_string(); // ignores any escaped \" quotes to find actual field terminating " quote
-    
+
+
     const Value& get() const { return tree_; }
 
     void print_tree();
