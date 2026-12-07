@@ -1,0 +1,247 @@
+#include "mi_record_parser.h"
+
+#include <iostream>
+#include <string>
+#include "utils/string_helpers.h"
+
+namespace dbg::mi {
+
+namespace {
+
+// all take_* functions defined below parse and consume (take) from the front of some sv,
+// returning the parsed field if valid or std::nullopt if invalid - if invalid whole
+// parse is still somewhat valid, just has a Malformed StatusCode (FIXME?)
+std::optional<Value> take_value(std::string_view& sv); // early decl for take tuple/list implementation
+
+
+bool is_key_char(char c) {
+    return (c >= 'a' && c <= 'z') ||
+           (c >= 'A' && c <= 'Z') ||
+           (c >= '0' && c <= '9') ||
+           c == '-' || c == '_';
+}
+
+// thread-groups=["i1"] -> returns "thread-groups"      -> sv is now =["i1"]
+std::optional<std::string_view> take_key(std::string_view& sv) {
+    size_t n = 0;
+    while (n < sv.size() && is_key_char(sv[n])) n++;
+
+    if (n == 0) return std::nullopt; // no key at the front
+
+    std::string_view key = sv.substr(0, n);
+    sv.remove_prefix(n);
+    return key;
+}
+
+// a mi result is some key=value
+std::optional<KeyValue> take_result(std::string_view& sv) {
+    auto key = take_key(sv);
+    if (!key) return std::nullopt;
+
+    if (!utl::consume_char(sv, '=')) return std::nullopt;
+
+    auto value = take_value(sv);
+    if (!value) return std::nullopt;
+
+    return KeyValue{ .key = *key, .value = std::move(*value) };
+}
+
+// ignores escaped \" quotes to find the actual field terminating " quote
+// "hello \"world\"",rest   -> returns hello \"world\"      -> sv is now ,rest
+std::optional<Value> take_string(std::string_view& sv) {
+    if (!sv.starts_with('"')) return std::nullopt;
+
+    size_t i = 1; // begin after the opening    "quote" ->  quote"
+    while (true) {
+        // get index of next " or \ to handle
+        i = sv.find_first_of(R"("\)", i);
+        if (i == std::string_view::npos) return std::nullopt; // string did not terminate
+
+        if (sv[i] == '"') break; // no preceding \  -> this is the terminating quote
+
+        i += 2; // backslash - skip escape sequence ie some  '\"'  '\\'  '\n'  etc
+        // octals are a nonissue as we will just read the 2nd and 3rd octal digit
+        // as regular integers into the string view - if we are storing these at some
+        // point we will unescape the string anyway using the dedicated unescaping function 
+        // in utils/string_helpers (which i keep renaming ewps)
+    }
+
+    std::string_view contents = sv.substr(1, i - 1); // between the quotes
+    sv.remove_prefix(i + 1);                          // consume through closing quote
+
+    return Value{ contents };
+}
+
+// {key1="value",key2=["value2","value3"]}
+std::optional<Value> take_tuple(std::string_view& sv) {
+    if (!utl::consume_char(sv, '{')) return std::nullopt;
+
+    Value::Tuple tuple;
+    if (utl::consume_char(sv, '}')) return Value{ std::move(tuple) }; // empty {}
+
+    while (true) {
+        auto key_value = take_result(sv); // recursive
+        if (!key_value) return std::nullopt;
+
+        tuple.push_back(std::move(*key_value));
+
+        if (utl::consume_char(sv, ',')) continue;
+        if (utl::consume_char(sv, '}')) return Value{ std::move(tuple) }; // END OF TUPLE
+        return std::nullopt; // anything else is malformed
+    }
+}
+
+// MI lists either have a repeated key or no key ie
+//   ["value1","value2"]  or  [{tuple},{tuple}]     -> plain value results
+//   [frame={...},frame={...}]                      -> key=value results
+// both evaluate to a list of values - if there is a key
+// we can safely ignore it and just save the whole list as = to it's value key ie
+// children=[child={value1},child={value2}] can just be parsed as
+// children = {
+//      value1,
+//      value2,
+// }
+// the same key for every element
+std::optional<Value> take_list(std::string_view& sv) {
+    if (!utl::consume_char(sv, '[')) return std::nullopt;
+
+    Value::List list;
+    if (utl::consume_char(sv, ']')) return Value{ std::move(list) }; // empty []
+
+
+    // not sure how strictly necessary this is over just != '{' but should protect against anything weird
+    // ie some list=[key={value1},key={value2}] will read from the key= so this list has repeated keys
+    const bool has_repeated_key = is_key_char(sv.front()); 
+ 
+    while (true) {
+        if (has_repeated_key) {
+            auto key_value = take_result(sv);
+            if (!key_value) return std::nullopt;
+            list.push_back(std::move(key_value->value));
+        } else {
+            auto value = take_value(sv);
+            if (!value) return std::nullopt;
+            list.push_back(std::move(*value));
+        }
+
+        if (utl::consume_char(sv, ',')) continue;
+        if (utl::consume_char(sv, ']')) return Value{ std::move(list) }; // END OF LIST
+        return std::nullopt; // anything else is malformed
+    }
+}
+
+std::optional<Value> take_value(std::string_view& sv) {
+    if (sv.empty()) return std::nullopt; // sv.front() on an empty view is undefined behaviour
+
+    switch (sv.front()) {
+        case '"': return take_string(sv);
+        case '{': return take_tuple(sv);
+        case '[': return take_list(sv);
+        default:  return std::nullopt;
+    }
+}
+
+Response::StatusCode get_status_from_record(RecordType type, std::string_view status_view) {
+    using Status = Response::StatusCode;
+
+    if (type != RecordType::Result) return Status::Done; // async records (*stopped etc) aren't replies, they parsed fine
+
+    if (status_view == "done" || status_view == "connected") return Status::Done;
+    if (status_view == "running")                           return Status::Running;
+    if (status_view == "error")                             return Status::Error;
+    if (status_view == "exit")                              return Status::Exit;
+    return Status::Malformed;
+}
+
+void print_key_value(const KeyValue& key_value, size_t indent) {
+    std::cout << std::string(indent, ' ') << key_value.key << '='; // padding for indentation
+    print_value(key_value.value, indent);
+}
+
+} // namespace
+
+const Value* Value::find(std::string_view key) const {
+
+    if (const Tuple* t = as_tuple()) { // only valid call if value is a tuple
+        for (const KeyValue& kv : *t) {
+            if (kv.key == key ) return &kv.value;
+        }
+    }
+
+    return nullptr; // key not found, evaluates to false
+}
+
+
+
+Response::Response(Record record) : record_(std::move(record)) { // Response owns it's associated record
+
+    switch (record_.type) {
+        case RecordType::Result:
+        case RecordType::ExecAsync:
+        case RecordType::NotifyAsync:
+        case RecordType::StatusAsync:
+            break;
+        default:
+            return; // stream output / prompt / other text has no class / results to parse may stay Malformed
+    }
+
+    std::string_view sv = record_.start();   // done,bkpt={...}
+
+    auto status_view = take_key(sv);         // done       sv = ,bkpt={...}
+    if (!status_view) return;
+    status_view_ = *status_view;
+
+    auto& results = results_.data.emplace<Value::Tuple>();
+
+    while (utl::consume_char(sv, ',')) {    // get each ,key=value
+        auto key_value = take_result(sv);
+        if (!key_value) return;             // malformed, results still hold valid KeyValue pairs from before the bad parse
+        results.push_back(std::move(*key_value));
+    }
+
+    if (!sv.empty()) return; // leftover characters after parsing -> malformed
+
+    status_code_ = get_status_from_record(record_.type, status_view_);
+
+    // for easier access of the error message to save a bit of boilerplate
+    if (status_code_ == StatusCode::Error) {
+        if (const Value* msg = find("msg"); msg && msg->is_string()) error_ = *msg->as_string();
+    }
+}
+
+
+
+void Response::print() const {
+    if (const Value::Tuple* results = results_.as_tuple()) {
+        for (const KeyValue& key_value : *results) print_key_value(key_value, 0);
+    }
+}
+
+void print_value(const Value& value, size_t indent) {
+    std::string pad(indent, ' ');
+
+    if (const auto* str = value.as_string()) {
+        std::cout << *str << '\n';
+    }
+
+    else if (const auto* list = value.as_list()) {
+        std::cout << "[\n";
+        for (const Value& element : *list) {
+            std::cout << pad << ' ';
+            print_value(element, indent + 1);
+        }
+        std::cout << pad << "]\n";
+    }
+
+    else if (const auto* tuple = value.as_tuple()) {
+        std::cout << "{\n";
+        for (const KeyValue& key_value : *tuple) print_key_value(key_value, indent + 1);
+        std::cout << pad << "}\n";
+    }
+
+    else {
+        std::cout << "<empty>\n"; // monostate
+    }
+}
+
+} // namespace dbg::mi

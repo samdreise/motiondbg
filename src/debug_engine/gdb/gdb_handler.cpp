@@ -12,6 +12,11 @@
 
 #include "utils/trace.h"
 
+
+// TODO: standardize error handling and logging for whole project
+// TODO: jthread
+// TODO: quit handling
+
 namespace {
 
 constexpr int COMMAND_NOT_FOUND = 127; // used if execlp gdb falls through
@@ -173,6 +178,8 @@ bool GdbHandler::start(const std::string_view executable) {
 }
 
 
+
+// I made this when I was learning about signals, can probably just jump to SIGKILL after "-gdb-exit" fail's
 void GdbHandler::stop() {
 
     if (pid_ == -1) { // process is already stopped
@@ -194,7 +201,6 @@ void GdbHandler::stop() {
         exit_success = wait_for_exit(2000);
     }
 
-    //TBD jump straight to SIGKILL? what is the more humane option?
     if (!exit_success) {
         kill(pid_, SIGKILL);
         waitpid(pid_, nullptr, 0);
@@ -252,7 +258,6 @@ bool GdbHandler::process_active() const {
 }
 
 
-
 bool GdbHandler::send_command(const std::string& args, std::optional<size_t> token) {
 
     if (!process_active()) {
@@ -276,11 +281,11 @@ bool GdbHandler::send_command(const std::string& args, std::optional<size_t> tok
 }
 
 
-bool GdbHandler::write_all(int fd, const char* buf, size_t bufBytes) {
+bool GdbHandler::write_all(int fd, const char* buf, size_t buf_bytes) {
 
-    while (bufBytes > 0) { // there are bytes to be written
+    while (buf_bytes > 0) { // there are bytes to be written
 
-        ssize_t n = write(fd, buf, bufBytes); // get number of bytes written
+        ssize_t n = write(fd, buf, buf_bytes); // get number of bytes written
 
         if (n < 0 && errno == EINTR) {
             continue; // interuppted by a signal before writing, retry
@@ -291,7 +296,7 @@ bool GdbHandler::write_all(int fd, const char* buf, size_t bufBytes) {
         }
 
         buf += n; // index n bytes into buf from current write
-        bufBytes -= static_cast<size_t>(n); // reflect number of bytes left to be written
+        buf_bytes -= static_cast<size_t>(n); // reflect number of bytes left to be written
     }
 
     return true;
@@ -320,8 +325,8 @@ void GdbHandler::reader_loop() {
         // pulls the complete lines out of pending_text, leaving any unfinished line behind for the next read
         std::vector<mi::Record> current_read_records{};
 
-        for (const std::string& line : extract_complete_lines(pending_text)) {
-            current_read_records.push_back(mi::classify_line(line));
+        for (std::string& line : extract_complete_lines(pending_text)) {
+            current_read_records.emplace_back(std::move(line)); // record is owner
         }
 
 
@@ -329,7 +334,7 @@ void GdbHandler::reader_loop() {
 
         { // SAFE MUTEX LOCK_GUARD SCOPE START
 
-            std::scoped_lock<std::mutex> lock(records_mtx_); // shared resource w DrainRecords proccess
+            std::scoped_lock<std::mutex> lock(records_mtx_); // shared resource w DrainRecords process
 
             auto batch_begin = std::make_move_iterator(current_read_records.begin());
             auto batch_end = std::make_move_iterator(current_read_records.end());
@@ -337,7 +342,7 @@ void GdbHandler::reader_loop() {
 
         } // SAFE MUTEX LOCK_GUARD SCOPE END
 
-        cv_.notify_one(); // wake anyone sleeping in wait_for_records
+        cv_.notify_one(); // wake anything hanging off wait_for_records
 
     }
 
@@ -345,6 +350,7 @@ void GdbHandler::reader_loop() {
         std::scoped_lock<std::mutex> lock(records_mtx_); // set under the lock so a waiter can't miss it
         reader_done_ = true;
     }
+
     cv_.notify_all();
 
 }
@@ -358,7 +364,6 @@ void GdbHandler::drain_records(std::vector<mi::Record>& out) {
 
     out.swap(records_);
 }
-
 
 bool GdbHandler::wait_for_records(std::chrono::steady_clock::time_point deadline) {
     std::unique_lock lock(records_mtx_);

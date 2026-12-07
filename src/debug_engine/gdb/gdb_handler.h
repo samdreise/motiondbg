@@ -12,7 +12,7 @@
 
 #include <sys/types.h>
 
-#include "debug_engine/mi3_parsing/record.h"
+#include "debug_engine/gdb/mi_records.h"
 
 namespace dbg {
 
@@ -52,7 +52,7 @@ public:
 private:
 
     bool wait_for_exit(int timeout_ms);
-    static bool write_all(int fd, const char* buf, size_t bufBytes);
+    static bool write_all(int fd, const char* buf, size_t buf_bytes);
     void reader_loop();
 
 
