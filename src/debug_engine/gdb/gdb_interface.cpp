@@ -1,5 +1,5 @@
 #include "debug_engine/gdb/gdb_interface.h"
-
+#include <iostream>
 #include "debug_engine/mi3_parsing/record.h"
 #include "utils/string_helpers.h"
 #include "utils/trace.h"
@@ -7,34 +7,6 @@
 namespace dbg {
 
 using Clock = std::chrono::steady_clock;
-
-bool GdbInterface::start(const std::string executable) {
-
-    if (!gdb_.start(executable)) return false;
-
-    Callback callback = [](const mi::Record& record) {
-        auto s = mi::record_response_status_ok(record, "done,");
-        if (!s) {
-            utl::trace("ERROR - Invalid response from gdb, form: {} ", record.response);
-        } else {
-            utl::trace("OK - Valid response from gdb, form: {}", record.response);
-        }
-    };
-
-    request_command({"-break-insert main", callback});
-    request_command({"-enable-pretty-printing", nullptr});
-
-    request_command({"-exec-run", [](const mi::Record& record) {
-        std::string_view sv = record.response;
-        sv.remove_prefix(record.cursor);
-
-        if (utl::consume_key(sv, "running")) {
-            utl::trace("OK - Debugged program is running - recieved: {}", record.response);
-        }
-    }});
-
-    return true; // commands are queued; the next pump() sends them
-}
 
 void GdbInterface::request_command(CallbackCommand callback_command) {
     size_t token = token_++;
@@ -48,7 +20,7 @@ void GdbInterface::request_command(CallbackCommand callback_command) {
 void GdbInterface::send_commands() {
     for (const auto& command : command_send_queue_) {
         if (!gdb_.send_command(command.args, command.token)) {
-            utl::trace("GDBINTERFACE: send failed (gdb gone?) - dropping: {}", command.args);
+            utl::trace("[ERROR] - GdbInterface::send_commands >> send failed (gdb gone?) - dropping: {}", command.args);
 
             pending_callback_events_.erase(*command.token); // nobody will ever answer it
         }
@@ -104,8 +76,5 @@ bool GdbInterface::pump_until_idle(std::chrono::milliseconds timeout) {
     }
 }
 
-void GdbInterface::request_locals() {
-    stack_handler_.request_locals();
-}
 
 } // namespace dbg

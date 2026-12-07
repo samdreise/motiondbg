@@ -26,7 +26,6 @@ TEST(StringHelpers, consume_char) {
     EXPECT_EQ(repeated, "tx");
 }
 
-
 TEST(StringHelpers, take_until_char) {
 
     std::string_view sv = "LHS=RHS";
@@ -71,7 +70,6 @@ TEST(StringHelpers, consume_key) {
     EXPECT_TRUE(consume_key(exact, "front"));
     EXPECT_TRUE(exact.empty());
 }
-
 
 TEST(StringHelpers, take_unescaped_quoted_field) {
     std::string_view empty = {};
@@ -196,7 +194,7 @@ TEST(StringHelpers, take_quoted_field_as_size_t) {
     std::string_view raw42 = "42";
     std::string_view invalid = R"("")";
     EXPECT_EQ(take_quoted_field_as_size_t(num42), 42u);
-    EXPECT_EQ(take_quoted_field_as_size_t(num4a2), kINVALID_NUMERIC_FIELD);
-    EXPECT_EQ(take_quoted_field_as_size_t(raw42), kINVALID_NUMERIC_FIELD); // not quoted
-    EXPECT_EQ(take_quoted_field_as_size_t(invalid), kINVALID_NUMERIC_FIELD); // empty number is invalid
+    EXPECT_EQ(take_quoted_field_as_size_t(num4a2), std::nullopt);
+    EXPECT_EQ(take_quoted_field_as_size_t(raw42), std::nullopt); // not quoted
+    EXPECT_EQ(take_quoted_field_as_size_t(invalid), std::nullopt); // empty number is invalid
 }

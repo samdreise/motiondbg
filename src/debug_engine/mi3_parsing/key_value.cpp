@@ -28,7 +28,6 @@ static_assert([] {
     return true;
 }(), "kKeysAsStrings must list every Key in enum order");
 
-
 // Exact match of a field name ("numchild") to its Key.
 std::optional<Key> string_to_key(std::string_view str) {
     for (const KeyString& ks : kKeysAsStrings) {
@@ -43,6 +42,5 @@ std::string key_enum_to_string(Key key) {
     }
     return "Key not found";
 }
-
 
 } // namespace dbg::mi

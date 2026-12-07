@@ -1,4 +1,5 @@
 #include "utils/string_helpers.h"
+#include <optional>
 
 
 
@@ -100,21 +101,18 @@ std::optional<std::string> take_quoted_field(std::string_view& sv) {
 
 }
 
-size_t take_quoted_field_as_size_t(std::string_view &sv) {
+std::optional<size_t> take_quoted_field_as_size_t(std::string_view &sv) {
     auto quoted_field = take_quoted_field(sv);
-    if (!quoted_field) { // nullopt
-        return kINVALID_NUMERIC_FIELD;
-    }
+    if (!quoted_field) return std::nullopt;
 
-
-    std::string_view contents = *quoted_field; // valid std::string - get string view onto the quoted_field
-    if (contents.empty()) return kINVALID_NUMERIC_FIELD; // "" is not a number
+    std::string_view contents = *quoted_field; 
+    if (contents.empty()) return std::nullopt; // "" is NaN
 
     size_t num = 0;
 
     for (auto& c: contents) {
         if (c < '0' || c > '9') { // char in field is NOT an integer
-            return kINVALID_NUMERIC_FIELD;
+            return std::nullopt;
         }
 
         num = num * 10 + static_cast<size_t>(c - '0');

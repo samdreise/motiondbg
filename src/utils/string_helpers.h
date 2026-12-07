@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <cassert>
 
 namespace utl {
 
@@ -43,10 +44,12 @@ std::optional<std::string> create_unescaped_string(std::string_view sv);
 */
 std::optional<std::string> take_quoted_field(std::string_view& sv);
 
+std::optional<size_t> take_quoted_field_as_size_t(std::string_view &sv);
 
-static inline constexpr size_t kINVALID_NUMERIC_FIELD = SIZE_MAX;
-size_t take_quoted_field_as_size_t(std::string_view &sv);
-
+inline size_t string_view_to_size_t(const std::string_view& sv) {
+    std::string s {sv};
+    return static_cast<size_t>(std::stoi(s));
+}
 
 inline bool consume_char(std::string_view& sv, const char c) { // peaks front char and consumes it
     if (sv.starts_with(c)) { sv.remove_prefix(1); return true; }

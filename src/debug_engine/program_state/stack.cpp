@@ -26,13 +26,13 @@ void StackHandler::request_locals() {
 void StackHandler::on_locals_listed(mi::Record& record) {
     mi::RecordParser parsed_record(record, "done,");
     
+    parsed_record.print_tree();
+    
 }
-
 
 void StackHandler::request_var_create(const std::string& local_name) {
 
     Callback callback = [this, local_name](const mi::Record& record) {
-        on_var_created(local_name, record);
     };
 
     gdb_interface_.request_command({"-var-create - * " + local_name, callback});
@@ -52,5 +52,11 @@ size_t Stack::get_local_root_var_index(std::string& name) {
     }
 }
 */
+
+
+
+void StackHandler::print_locals() {
+
+}
 
 } // namespace dbg

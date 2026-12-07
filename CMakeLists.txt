@@ -43,6 +43,8 @@ target_sources(motiondbg_core PRIVATE
     #debug_engine/program_state
     src/debug_engine/program_state/stack.h
     src/debug_engine/program_state/stack.cpp
+    src/debug_engine/program_state/program_state_tracker.h
+    src/debug_engine/program_state/program_state_tracker.cpp
 )
 
 target_include_directories(motiondbg_core PUBLIC src)

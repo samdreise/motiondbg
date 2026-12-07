@@ -19,8 +19,6 @@ public:
     void request_locals();
     void print_locals();
 
-    mi::KVNode& traverse(std::string local, std::vector<size_t>& index);
-
     std::unordered_map<std::string, mi::KVNode> locals;
 
 private:
