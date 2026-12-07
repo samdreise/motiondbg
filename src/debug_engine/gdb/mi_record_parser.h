@@ -80,12 +80,13 @@ public:
     // +   - StatusAsync
     bool ok() const { return status_code_ == StatusCode::Done || status_code_ == StatusCode::Running; }
 
-    StatusCode status_code() const { return status_code_; }
-    std::string_view status_message() const { return status_view_; } // "done", "error", "stopped", "thread-created" ...
-    std::string_view error() const { return error_; }           // msg="..." of an ^error, still MI escaped
 
+    StatusCode status_code() const { return status_code_; }
+    std::string_view status_message() const { return status_message_; } // "done", "error", "stopped", "thread-created" ...
+    std::string_view error() const { return error_; }           // msg="..." of an ^error, still MI escaped
     RecordType type() const { return record_.type; }
     std::optional<size_t> token() const { return record_.token; }
+
 
     const Record& get_record() const { return record_; }
     const Value& get() const { return results_; } // top level is always a Tuple once parsed
@@ -97,7 +98,7 @@ public:
 private:
     Record record_;
     Value results_;
-    std::string_view status_view_;
+    std::string_view status_message_;
     std::string_view error_;
     StatusCode status_code_ = StatusCode::Malformed;
 };

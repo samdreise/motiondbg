@@ -1,0 +1,55 @@
+#pragma once
+
+#include <chrono>
+#include <map>
+#include <string>
+#include <vector>
+#include <functional>
+
+#include "debug_engine/gdb/mi_record_parser.h"
+#include "debug_engine/gdb/gdb_handler.h"
+
+namespace dbg {
+
+
+class Handler;
+
+using ResponseCallback = std::function<void(const mi::Response&)>;
+
+class GdbInterface {
+public:
+    bool start(std::string_view executable);
+
+    void request_command(const char* args, ResponseCallback callback);
+
+    void add_handler(Handler& handler);
+
+    void pump();        // nonblocking drain of all gdb responses and triggers matching callback execution
+    bool idle() const;  // true when nothing is queued to send and there are no awaited respones
+    bool pump_until_idle(std::chrono::milliseconds timeout = std::chrono::milliseconds(3000)); // tests / startup only (outside of program loop)
+
+private:
+    struct Pending {
+        std::string args;
+        size_t token; 
+    };
+
+    void send_commands();
+    void dispatch(const mi::Response& response); 
+    void dispatch_async(const mi::Response& response);
+
+
+
+    std::vector<Pending> send_queue_; // dumped on send_commands()
+    
+    std::vector<mi::Record> inbox_; // records drained this pump
+    std::map<size_t, ResponseCallback> pending_; // all current tokens corresponding to an action to take when the respective response arrives
+
+    GdbHandler gdb_;
+    std::vector<Handler*> handlers_;
+
+    size_t next_token_ = 1;
+
+};
+
+} // namespace dbg

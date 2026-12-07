@@ -141,15 +141,15 @@ std::optional<Value> take_value(std::string_view& sv) {
     }
 }
 
-Response::StatusCode get_status_from_record(RecordType type, std::string_view status_view) {
+Response::StatusCode get_status_from_record(RecordType type, std::string_view status_message) {
     using Status = Response::StatusCode;
 
     if (type != RecordType::Result) return Status::Done; // async records (*stopped etc) aren't replies, they parsed fine
 
-    if (status_view == "done" || status_view == "connected") return Status::Done;
-    if (status_view == "running")                           return Status::Running;
-    if (status_view == "error")                             return Status::Error;
-    if (status_view == "exit")                              return Status::Exit;
+    if (status_message == "done" || status_message == "connected") return Status::Done;
+    if (status_message == "running")                           return Status::Running;
+    if (status_message == "error")                             return Status::Error;
+    if (status_message == "exit")                              return Status::Exit;
     return Status::Malformed;
 }
 
@@ -187,9 +187,9 @@ Response::Response(Record record) : record_(std::move(record)) { // Response own
 
     std::string_view sv = record_.start();   // done,bkpt={...}
 
-    auto status_view = take_key(sv);         // done       sv = ,bkpt={...}
-    if (!status_view) return;
-    status_view_ = *status_view;
+    auto status_message = take_key(sv);         // done       sv = ,bkpt={...}
+    if (!status_message) return;
+    status_message_ = *status_message;
 
     auto& results = results_.data.emplace<Value::Tuple>();
 
@@ -201,7 +201,7 @@ Response::Response(Record record) : record_(std::move(record)) { // Response own
 
     if (!sv.empty()) return; // leftover characters after parsing -> malformed
 
-    status_code_ = get_status_from_record(record_.type, status_view_);
+    status_code_ = get_status_from_record(record_.type, status_message_);
 
     // for easier access of the error message to save a bit of boilerplate
     if (status_code_ == StatusCode::Error) {
