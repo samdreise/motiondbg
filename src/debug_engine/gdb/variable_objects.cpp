@@ -91,6 +91,15 @@ std::optional<std::string_view> VNode::find(Keynum keynum) const {
     return std::nullopt;
 }
 
+void VNode::set(Keynum keynum, std::string& value) {
+    auto it = std::ranges::find_if(data, [&](Keynum k){ return k >= keynum; }, &KeynumValue::keynum);
+
+    if (it != data.end() && it->keynum == keynum) {
+        it->value = std::move(value); 
+    } else {
+        data.insert(it, { .keynum = keynum, .value = std::move(value)});
+    }
+}
 
 void VNode::print(size_t indent) const {
     std::string pad(indent, ' ');

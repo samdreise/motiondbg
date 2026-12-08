@@ -34,9 +34,14 @@ int main() {
     gdb.request_command("-break-insert main", nullptr);
     gdb.request_command("-enable-pretty-printing", nullptr);
     gdb.request_command("-exec-run", nullptr);
-
-    
-    gdb.pump_until_idle();
+    gdb.request_command("-exec-next", nullptr);
+    gdb.request_command("-exec-next", nullptr);
+    gdb.request_command("-exec-next", nullptr);
+    gdb.request_command("-exec-next", nullptr);
+    for (size_t i = 0; i < 12; i++) {
+        gdb.request_command("-exec-next", nullptr);        
+        gdb.pump_until_idle();
+    }
 
     stack.get_locals();
     gdb.pump_until_idle();

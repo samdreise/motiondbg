@@ -19,7 +19,7 @@ public:
 
 private:
     void on_locals_listed(const mi::Response& response);
-    void on_var_created(const mi::Response& response);
+    void on_var_created(const mi::Response& response, std::string exp);
     void on_children_listed(VNode& parent, const mi::Response& response);
 
     void attach_children(VNode& callee, VNode& attach);

@@ -72,7 +72,7 @@ struct VNode {
 
     std::optional<std::string_view> find(Keynum keynum) const;
     
-    void add_child(const mi::Value& value);
+    void set(Keynum keynum, std::string& value);
     void print(size_t indent = 0) const;
 
 };

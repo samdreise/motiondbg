@@ -16,10 +16,12 @@ void StackHandler::on_locals_listed(const mi::Response& response) {
 
     for (const auto& v : *response.find("locals")->as_list()) {
         std::string args = "-var-create - * ";
-        args += std::string(*v.as_string());
+        std::string exp {*v.as_string()};
+        args += exp;
 
-        request(args.data(), [this](const mi::Response& response){
-            on_var_created(response); 
+
+        request(args.data(), [this, exp](const mi::Response& response){
+            on_var_created(response, exp); 
         });
 
         locals.emplace_back(*v.as_string());
@@ -28,13 +30,15 @@ void StackHandler::on_locals_listed(const mi::Response& response) {
     utl::trace("\nStackHandler::on_locals_listed() >> found {} locals: {}\n", locals.size(), locals);
 }
 
-void StackHandler::on_var_created(const mi::Response& response) {
+void StackHandler::on_var_created(const mi::Response& response, std::string exp) {
     VNode vnode(response.get());
 
     if (vnode.data.empty()) {
         utl::trace("\n[ERROR] StackHandler::on_var_created() >> parser error: {}\n", response.get_record().line);
         return;
     }
+
+    vnode.set(Keynum::Exp, exp);
 
     #if MDBG_TRACE_ENABLED
         utl::trace("\nStackHandler::on_var_created() >> variable successfully created:");
@@ -45,6 +49,7 @@ void StackHandler::on_var_created(const mi::Response& response) {
     #endif
     gdb_.locals.push_back(std::move(vnode));
     auto& local = gdb_.locals.back();
+    
     if (local.find(Keynum::NumChild) != "0") {
         attach_children(local, local); // attach to self
     }
@@ -77,10 +82,12 @@ void StackHandler::attach_children(VNode& callee, VNode& attach) {
         args += *name;
 
         request(args.data(), [this, &attach](const mi::Response& response){ on_children_listed(attach, response); } );
+
     }
 }
 
 void StackHandler::on_children_listed(VNode& parent, const mi::Response& response) {
+
     for (VNode& child : parse_children(response)) {
         if (is_access_group(child)) {
             attach_children(child, parent);
