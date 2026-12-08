@@ -83,7 +83,7 @@ public:
 
     StatusCode status_code() const { return status_code_; }
     std::string_view status_message() const { return status_message_; } // "done", "error", "stopped", "thread-created" ...
-    std::string_view error() const { return error_; }           // msg="..." of an ^error, still MI escaped
+    std::string_view error_message() const { return error_; }           // msg="..." of an ^error, still MI escaped
     RecordType type() const { return record_.type; }
     std::optional<size_t> token() const { return record_.token; }
 

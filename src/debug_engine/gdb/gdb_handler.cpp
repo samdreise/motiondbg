@@ -273,8 +273,10 @@ bool GdbHandler::send_command(const std::string& args, std::optional<size_t> tok
 
     std::string line = token_str;
     line.append(args);
+
+    utl::trace("\nGdbHandler::send_command() >> sending command to gdb: {}\n", line.data());
+
     line.append(1, '\n'); // MI commands end in a line feed
-    utl::trace("\tGDB_HANDLER: Sending command to gdb - {} ", line.data());
 
     return write_all(fd_to_gdb_, line.data(), line.size());
 

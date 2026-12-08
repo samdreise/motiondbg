@@ -96,7 +96,7 @@ TEST(Response, ErrorMessageSuccessfullyCaptured) {
 
     EXPECT_FALSE(response.ok());
     EXPECT_EQ(response.status_code(), mi::Response::StatusCode::Error);
-    EXPECT_EQ(response.error(), R"(No symbol \"x\" in current context.)"); 
+    EXPECT_EQ(response.error_message(), R"(No symbol \"x\" in current context.)"); 
 }
 
 TEST(Response, RunningOrExit) {

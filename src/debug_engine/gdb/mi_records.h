@@ -26,6 +26,9 @@ enum class RecordType : uint_fast8_t {
     Other               // none of the above (often the debugged program's own output)
 };
 
+
+
+
 /*
  * @brief - one mi line output by gdb stored with associated token and type if applicable
  *

@@ -1,14 +1,105 @@
 #include "debug_engine/state/gdb_interface.h"
 #include <algorithm>
-#include "debug_engine/state/handler_base.h"
+#include "debug_engine/gdb/mi_record_parser.h"
+#include "debug_engine/gdb/mi_records.h"
+#include "debug_engine/state/handler.h"
 #include "utils/trace.h"
 
 namespace dbg {
 
 using Clock = std::chrono::steady_clock;
 
+bool GdbInterface::start(const char* executable) {
+    return gdb_.start(executable);
+}
+
+void GdbInterface::request_command(const char *args, ResponseCallback callback) {
+    const size_t token = next_token_++; // before increment
+    pending_.emplace(token, std::move(callback));
+
+    send_queue_.emplace_back(Pending{.args = args, .token = token});
+}
+
+void GdbInterface::add_handler(Handler& handler) {
+    handlers_.push_back(&handler);
+}
+
+void GdbInterface::remove_handler(Handler &handler) {
+    std::erase(handlers_, &handler);
+}
+
+void GdbInterface::send_commands() {
+    for (const Pending& p : send_queue_) {
+
+        if (!gdb_.send_command(p.args, p.token)) {
+            utl::trace("\n[ERROR] GdbInterface::send_commands >> failed to send: {}\n", p.args);
+            pending_.erase(p.token); // will not get a response
+        }
+        
+    }
+
+    send_queue_.clear();
+}
+
+void GdbInterface::pump() {
+    send_commands();
+
+    gdb_.drain_records(inbox_);
+
+    for (mi::Record& record : inbox_) {
+        const mi::Response response{std::move(record)};
+        dispatch(response);
+    }
+
+    inbox_.clear();
+
+    send_commands(); // send any commands requested by the ResponseCallbacks
+}
+
+void GdbInterface::dispatch(const mi::Response& response) {
+    switch(response.type()) {
+        case mi::RecordType::Result: {
+            if (!response.token()) return; // we did not send this
+            auto it = pending_.find(*response.token()); // (derefencing the std::optional token)
+
+            if (it == pending_.end()) return;
+
+            ResponseCallback callback = std::move(it->second);
+            pending_.erase(it);
+
+            if (callback) callback(response);
+            return;
+        }
+        
+        case mi::RecordType::ExecAsync:
+        case mi::RecordType::NotifyAsync: {
+            dispatch_async(response);
+            return;
+        }
+
+        default: return;
+    }
+}
+
+void GdbInterface::dispatch_async(const mi::Response &response) {
+    // TODO
+}
+
+bool GdbInterface::idle() const {
+    return send_queue_.empty() && pending_.empty(); // nothing to do
+}
+
+bool GdbInterface::pump_until_idle(std::chrono::milliseconds timeout) {
+    const auto deadline = Clock::now() + timeout;
+    while (true) {
+        pump();
+        if (idle()) return true; // nothing to do occured before deadline
+        if (!gdb_.wait_for_records(deadline)) return false; // read attempts took longer than the deadline meaning not all pending_ were handled - gdb gone?
+    }
+}
 
 
-
-
+void GdbInterface::callback_count() {
+    utl::trace("GdbInterface::callback_count() >> current: {}", pending_.size());
+}
 } // namespace dbg

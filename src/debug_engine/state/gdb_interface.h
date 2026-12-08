@@ -6,8 +6,11 @@
 #include <vector>
 #include <functional>
 
+
+
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "debug_engine/gdb/gdb_handler.h"
+#include "debug_engine/gdb/variable_objects.h" // vnode
 
 namespace dbg {
 
@@ -18,17 +21,23 @@ using ResponseCallback = std::function<void(const mi::Response&)>;
 
 class GdbInterface {
 public:
-    bool start(std::string_view executable);
+    bool start(const char* executable);
 
     void request_command(const char* args, ResponseCallback callback);
 
     void add_handler(Handler& handler);
+    void remove_handler(Handler& handler);
 
     void pump();        // nonblocking drain of all gdb responses and triggers matching callback execution
     bool idle() const;  // true when nothing is queued to send and there are no awaited respones
     bool pump_until_idle(std::chrono::milliseconds timeout = std::chrono::milliseconds(3000)); // tests / startup only (outside of program loop)
 
+    std::deque<VNode> locals;
+
+    void callback_count();
+    
 private:
+
     struct Pending {
         std::string args;
         size_t token; 
@@ -37,8 +46,6 @@ private:
     void send_commands();
     void dispatch(const mi::Response& response); 
     void dispatch_async(const mi::Response& response);
-
-
 
     std::vector<Pending> send_queue_; // dumped on send_commands()
     
