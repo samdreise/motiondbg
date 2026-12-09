@@ -11,12 +11,12 @@ public:
     Handler(const Handler&) = delete;
     Handler& operator=(const Handler&) = delete;
 
-    void request(const char* args, ResponseCallback callback = nullptr);
+    void request_command(std::string& command, ResponseCallback callback = nullptr);
 
-    const std::string name;
+    const std::string type;
 
 protected:
-    explicit Handler(const char* name, GdbInterface& gdb);
+    explicit Handler(const char* handler_type, GdbInterface& gdb);
 
     virtual void on_response_error(const char* args, const mi::Response& response);
 

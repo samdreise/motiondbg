@@ -23,7 +23,7 @@ class GdbInterface {
 public:
     bool start(const char* executable);
 
-    void request_command(const char* args, ResponseCallback callback);
+    void request_command(std::string& command, ResponseCallback callback);
 
     void add_handler(Handler& handler);
     void remove_handler(Handler& handler);
@@ -39,7 +39,7 @@ public:
 private:
 
     struct Pending {
-        std::string args;
+        std::string command;
         size_t token; 
     };
 

@@ -79,8 +79,17 @@ VNode::VNode(const mi::Value& value) {
         data.emplace_back(KeynumValue{ .keynum = *keynum, .value = std::string{*kv.value.as_string()} });
 
     }
+    assert(find(Keynum::Name));
 }
 
+std::string_view VNode::name() const {
+    return *find(Keynum::Name);
+}
+
+bool VNode::has_children() const {
+    auto numchild = find(Keynum::NumChild);
+    return numchild && *numchild != "0";
+}
 
 std::optional<std::string_view> VNode::find(Keynum keynum) const {
 

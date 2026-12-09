@@ -1,6 +1,7 @@
 #pragma once
 
 #include "debug_engine/gdb/mi_record_parser.h"
+#include "debug_engine/gdb/variable_objects.h"
 #include "handler.h"
 
 namespace dbg {
@@ -12,17 +13,24 @@ public:
     explicit StackHandler (GdbInterface& gdb) : Handler("StackHandler", gdb) {}
 
     void get_locals() {
-        request("-stack-list-locals --no-values", [this](const mi::Response& response){
+        std::string command = "-stack-list-locals --no-values";
+
+        request_command(command, [this](const mi::Response& response){
             on_locals_listed(response);
         });
+
     }
 
 private:
-    void on_locals_listed(const mi::Response& response);
-    void on_var_created(const mi::Response& response, std::string exp);
-    void on_children_listed(VNode& parent, const mi::Response& response);
 
-    void attach_children(VNode& callee, VNode& attach);
+    void on_locals_listed(const mi::Response& response); // get all locals names + request that locals be created
+    void on_var_created(const mi::Response& response, std::string name); // create the local + request it's children
+
+    void request_children(VNode& parent);
+    void get_access_groups_children(VNode& parent, VNode& access_group); // attach children of parent.public / parent.private (access_group) directly to parent
+
+    void on_children_listed(const mi::Response& response, VNode& parent);
+
 };
 
 

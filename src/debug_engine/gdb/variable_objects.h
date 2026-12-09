@@ -68,10 +68,10 @@ struct VNode {
 
     std::vector<KeynumValue> data;
     std::deque<VNode> children;
-    std::vector<size_t> index;
-
-    std::optional<std::string_view> find(Keynum keynum) const;
     
+    std::string_view name() const;
+    bool has_children() const;
+    std::optional<std::string_view> find(Keynum keynum) const;
     void set(Keynum keynum, std::string& value);
     void print(size_t indent = 0) const;
 

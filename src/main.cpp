@@ -31,16 +31,22 @@ int main() {
 
     gdb.start("debug_target/target");
 
-    gdb.request_command("-break-insert main", nullptr);
-    gdb.request_command("-enable-pretty-printing", nullptr);
-    gdb.request_command("-exec-run", nullptr);
-    gdb.request_command("-exec-next", nullptr);
-    gdb.request_command("-exec-next", nullptr);
-    gdb.request_command("-exec-next", nullptr);
-    gdb.request_command("-exec-next", nullptr);
+
+
     for (size_t i = 0; i < 12; i++) {
-        gdb.request_command("-exec-next", nullptr);        
         gdb.pump_until_idle();
+    }
+
+    std::string bkpt = "-break-insert main";
+    std::string run = "-exec-run";
+    std::string enable_pretty_printers = "-enable-pretty-printing";
+    std::string next = "-exec-next";
+
+    gdb.request_command(bkpt, nullptr);
+    gdb.request_command(run, nullptr);
+    gdb.request_command(enable_pretty_printers, nullptr);
+    for (size_t i = 0; i < 3; i++) {
+        gdb.request_command(next, nullptr);
     }
 
     stack.get_locals();

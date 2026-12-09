@@ -13,11 +13,12 @@ bool GdbInterface::start(const char* executable) {
     return gdb_.start(executable);
 }
 
-void GdbInterface::request_command(const char *args, ResponseCallback callback) {
+
+void GdbInterface::request_command(std::string& command, ResponseCallback callback) {
     const size_t token = next_token_++; // before increment
     pending_.emplace(token, std::move(callback));
 
-    send_queue_.emplace_back(Pending{.args = args, .token = token});
+    send_queue_.emplace_back(Pending{ .command = std::move(command), .token = token});
 }
 
 void GdbInterface::add_handler(Handler& handler) {
@@ -31,8 +32,8 @@ void GdbInterface::remove_handler(Handler &handler) {
 void GdbInterface::send_commands() {
     for (const Pending& p : send_queue_) {
 
-        if (!gdb_.send_command(p.args, p.token)) {
-            utl::trace("\n[ERROR] GdbInterface::send_commands >> failed to send: {}\n", p.args);
+        if (!gdb_.send_command(p.command, p.token)) {
+            utl::trace("\n[ERROR] GdbInterface::send_commands >> failed to send: {}\n", p.command);
             pending_.erase(p.token); // will not get a response
         }
         
