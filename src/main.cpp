@@ -17,7 +17,7 @@ int main() {
         return 1;
     }
 
-    response.print();
+    response.print(std::cout);
     std::vector<std::string> locals;
 
     for (const auto& v : *response.find("locals")->as_list()) {
@@ -32,7 +32,6 @@ int main() {
     gdb.start("debug_target/target");
 
 
-
     for (size_t i = 0; i < 12; i++) {
         gdb.pump_until_idle();
     }
@@ -45,6 +44,7 @@ int main() {
     gdb.request_command(bkpt, nullptr);
     gdb.request_command(run, nullptr);
     gdb.request_command(enable_pretty_printers, nullptr);
+
     for (size_t i = 0; i < 3; i++) {
         gdb.request_command(next, nullptr);
     }
@@ -64,6 +64,6 @@ int main() {
     //gdb.add_test_reponse_to_command(record);
     //gdb.print_locals();
 
-
+    
     return 0;
 }

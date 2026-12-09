@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <iosfwd>
 #include <optional>
 #include <vector>
 #include <variant>
@@ -35,25 +36,18 @@ struct KeyValue {
 };
 
 
-/*
- * @brief - prints an indented tree view of a parsed value, ie
- *
- *  bkpt={
- *   number=1
- *   thread-groups=[
- *    i1
- *   ]
- *  }
-*/
-void print_value(const Value& value, size_t indent = 0);
+enum class Status : int_fast8_t { Ok, Null, Malformed }; // Null = (gdb) @ & etc
 
+enum class ResultClass : uint8_t { Done, Running, Connected, Error, Exit };
+
+enum class AsyncClass : int_fast8_t { Stopped, Running, ThreadCreated, BreakpointModified, Other };
 
 /*
  * @brief - owns a Record and creates associated value tree if needed, deduced by the records Type
  * and "type associated status" - i made this up
  *
  * parses result / async records ie     ^done,<rest>    *stopped,<rest>    =thread-created,<rest>    +download,<rest>
- * stream output ie (~ @ &) and Other text responses from gdb's mi3 interface have nothing to parse and so status() == Malformed
+ * stream output ie (~ @ &) and prompt text responses from gdb's mi3 interface have nothing to parse and so status() == Null
  *
  * @usage -
  *   mi::Response response{ mi::Record{ std::move(line) } };
@@ -63,7 +57,7 @@ void print_value(const Value& value, size_t indent = 0);
 */
 class Response {
 public:
-    enum class StatusCode : uint_fast8_t { Done, Running, Error, Exit, Malformed }; // Raw - cbf parsing this / don't need to (exec async stuff etc)
+
 
     explicit Response(Record record);
 
@@ -73,17 +67,33 @@ public:
     Response(Response&&)                 = delete;
     Response& operator=(Response&&)      = delete;
 
+
+    Status status() const { return status_ ; }
+    
+    std::optional<ResultClass> get_result_class() const {
+        if (const auto* result_class = std::get_if<ResultClass>(&event_class_)) return *result_class;
+        return std::nullopt;
+    }
+    
+    std::optional<AsyncClass> get_async_class() const {
+        if (const auto* result_class = std::get_if<AsyncClass>(&event_class_)) return *result_class;
+        return std::nullopt;
+    }
+
+    bool ok() const { return status_ == Status::Ok; }
+
+
     //"done" / "running" are valid status keys for ^ 'results' records
     //"done" is valid status key for async record of type(s)
     // *   - ExecAsync
     // =   - NotifyAsync
     // +   - StatusAsync
-    bool ok() const { return status_code_ == StatusCode::Done || status_code_ == StatusCode::Running; }
 
 
-    StatusCode status_code() const { return status_code_; }
     std::string_view status_message() const { return status_message_; } // "done", "error", "stopped", "thread-created" ...
     std::string_view error_message() const { return error_; }           // msg="..." of an ^error, still MI escaped
+    
+
     RecordType type() const { return record_.type; }
     std::optional<size_t> token() const { return record_.token; }
 
@@ -93,14 +103,19 @@ public:
 
     const Value* find(std::string_view key) const { return results_.find(key); } // shortcut for get().find()
 
-    void print() const;
+    void print(std::ostream& os) const;
+
 
 private:
+
     Record record_;
     Value results_;
     std::string_view status_message_;
     std::string_view error_;
-    StatusCode status_code_ = StatusCode::Malformed;
+    Status status_ = Status::Malformed;
+
+    std::variant<ResultClass, AsyncClass> event_class_;
+
 };
 
 

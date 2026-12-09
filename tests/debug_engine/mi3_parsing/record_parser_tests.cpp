@@ -5,13 +5,19 @@
 
 using namespace dbg;
 
+namespace {
+
+mi::Status get_status_of_line(std::string line) {
+    return mi::Response{ mi::Record{ std::move(line) } }.status();
+}
+
+} // namespace
 
 TEST(Response, ParsesBreakpointDialogueCorrectly) {
     TestMiLineSender sender(MILINES_PATH); //defined in CMakeLists
     mi::Response response{ mi::Record{ sender.gets() } };
 
-    ASSERT_TRUE(response.ok());
-    EXPECT_EQ(response.status_code(), mi::Response::StatusCode::Done);
+    ASSERT_EQ(response.status(), mi::Status::Ok);
     EXPECT_EQ(response.status_message(), "done");
     EXPECT_TRUE(response.get().is_tuple());    // top level value tree should be tuple
 
@@ -66,7 +72,7 @@ TEST(Response, ParsesKeyedListOfTuples) {
     sender.gets(); // skip the breakpoint line
     mi::Response response{ mi::Record{ sender.gets() } };
 
-    ASSERT_TRUE(response.ok());
+    ASSERT_EQ(response.status(), mi::Status::Ok);
 
     const mi::Value* children = response.find("children");
     ASSERT_NE(children, nullptr);
@@ -84,7 +90,7 @@ TEST(Response, ParsesKeyedListOfTuples) {
 TEST(Response, SimpleTokenAndDoneResponse) {
     mi::Response response{ mi::Record{ "7^done" } };
 
-    EXPECT_TRUE(response.ok());
+    EXPECT_EQ(response.status(), mi::Status::Ok);
     EXPECT_EQ(response.token(), 7u);
     EXPECT_EQ(response.status_message(), "done");
     ASSERT_TRUE(response.get().is_tuple());
@@ -94,19 +100,19 @@ TEST(Response, SimpleTokenAndDoneResponse) {
 TEST(Response, ErrorMessageSuccessfullyCaptured) {
     mi::Response response{ mi::Record{ R"(^error,msg="No symbol \"x\" in current context.")" } };
 
-    EXPECT_FALSE(response.ok());
-    EXPECT_EQ(response.status_code(), mi::Response::StatusCode::Error);
-    EXPECT_EQ(response.error_message(), R"(No symbol \"x\" in current context.)"); 
+    EXPECT_EQ(response.status(), mi::Status::Ok);
+    EXPECT_EQ(response.status_message(), "error");
+    EXPECT_EQ(response.error_message(), R"(No symbol \"x\" in current context.)");
 }
 
 TEST(Response, RunningOrExit) {
     mi::Response running{ mi::Record{ "^running" } };
     mi::Response exit{ mi::Record{ "^exit" } };
 
-    EXPECT_EQ(running.status_code(), mi::Response::StatusCode::Running);
-    EXPECT_TRUE(running.ok());
-    EXPECT_EQ(exit.status_code(), mi::Response::StatusCode::Exit);
-    EXPECT_FALSE(exit.ok());
+    EXPECT_EQ(running.status(), mi::Status::Ok);
+    EXPECT_EQ(running.status_message(), "running");
+    EXPECT_EQ(exit.status(), mi::Status::Ok);
+    EXPECT_EQ(exit.status_message(), "exit");
 }
 
 TEST(Response, ParsesAsyncStoppedRecord) {
@@ -114,7 +120,7 @@ TEST(Response, ParsesAsyncStoppedRecord) {
         R"(*stopped,reason="breakpoint-hit",bkptno="1",frame={func="main",args=[],line="19"},thread-id="1",stopped-threads="all")"
     } };
 
-    ASSERT_TRUE(response.ok());
+    ASSERT_EQ(response.status(), mi::Status::Ok);
     EXPECT_EQ(response.type(), mi::RecordType::ExecAsync);
     EXPECT_EQ(response.status_message(), "stopped");
     EXPECT_EQ(*response.find("reason")->as_string(), "breakpoint-hit");
@@ -130,14 +136,113 @@ TEST(Response, ParsesAsyncStoppedRecord) {
 }
 
 TEST(Response, MalformedInputCaught) {
-    EXPECT_EQ(mi::Response{ mi::Record{ R"(^done,bkpt={number="1")" } }.status_code(),  mi::Response::StatusCode::Malformed); // unclosed {
-    EXPECT_EQ(mi::Response{ mi::Record{ R"(^done,number="1)" } }.status_code(),         mi::Response::StatusCode::Malformed); // unclosed "
-    EXPECT_EQ(mi::Response{ mi::Record{ R"(^done,number=)" } }.status_code(),           mi::Response::StatusCode::Malformed); // no value
-    EXPECT_EQ(mi::Response{ mi::Record{ R"(^done,=1)" } }.status_code(),                mi::Response::StatusCode::Malformed); // no key
-    EXPECT_EQ(mi::Response{ mi::Record{ R"(^get_rekt_nerd)" } }.status_code(),          mi::Response::StatusCode::Malformed); // unknown class
+    EXPECT_EQ(get_status_of_line(R"(^done,bkpt={number="1")"),  mi::Status::Malformed); // unclosed {
+    EXPECT_EQ(get_status_of_line(R"(^done,number="1)"),         mi::Status::Malformed); // unclosed "
+    EXPECT_EQ(get_status_of_line(R"(^done,number=)"),           mi::Status::Malformed); // no value
+    EXPECT_EQ(get_status_of_line(R"(^done,=1)"),                mi::Status::Malformed); // no key
+    EXPECT_EQ(get_status_of_line(R"(^done,list=[)"),            mi::Status::Malformed); // cut off straight after [
+    EXPECT_EQ(get_status_of_line(R"(^done,list=["a")"),         mi::Status::Malformed); // unclosed [
+    EXPECT_EQ(get_status_of_line(R"(^done,number="1"junk)"),    mi::Status::Malformed); // leftover characters
 }
 
 TEST(Response, StreamOrPromptRecordHandling) {
-    EXPECT_EQ(mi::Response{ mi::Record{ R"(~"hello\n")" } }.status_code(),  mi::Response::StatusCode::Malformed);
-    EXPECT_EQ(mi::Response{ mi::Record{ "(gdb)" } }.status_code(),          mi::Response::StatusCode::Malformed);
+    EXPECT_EQ(get_status_of_line(R"(~"hello\n")"),  mi::Status::Null);
+    EXPECT_EQ(get_status_of_line(R"(@"hello\n")"),  mi::Status::Null);
+    EXPECT_EQ(get_status_of_line(R"(&"info\n")"),   mi::Status::Null);
+    EXPECT_EQ(get_status_of_line("(gdb)"),          mi::Status::Null);
+}
+
+TEST(Response, ProgramOutputStaysMalformed) {
+    mi::Response response{ mi::Record{ "Hello world" } };
+
+    EXPECT_EQ(response.status(), mi::Status::Malformed);
+    EXPECT_EQ(response.find("anything"), nullptr);
+}
+
+TEST(Response, MalformedKeepsResultsParsedBeforeTheError) {
+    mi::Response response{ mi::Record{ R"(^done,good="1",bad=)" } };
+
+    EXPECT_EQ(response.status(), mi::Status::Malformed);
+
+    const mi::Value* good = response.find("good");
+    ASSERT_NE(good, nullptr);
+    EXPECT_EQ(*good->as_string(), "1");
+    EXPECT_EQ(response.find("bad"), nullptr);
+}
+
+TEST(Response, NoTokenWhenNoneGiven) {
+    mi::Response response{ mi::Record{ "^done" } };
+
+    EXPECT_EQ(response.token(), std::nullopt);
+}
+
+TEST(Response, ErrorWithoutMsgHasEmptyErrorMessage) {
+    mi::Response response{ mi::Record{ "^error" } };
+
+    EXPECT_EQ(response.status(), mi::Status::Ok);
+    EXPECT_EQ(response.error_message(), "");
+}
+
+TEST(Response, DoneNeverSetsErrorMessage) {
+    mi::Response response{ mi::Record{ R"(^done,msg="not an error")" } };
+
+    EXPECT_EQ(response.error_message(), "");
+}
+
+TEST(Response, ParsesNotifyAsyncRecord) {
+    mi::Response response{ mi::Record{ R"(=thread-created,id="1",group-id="i1")" } };
+
+    ASSERT_EQ(response.status(), mi::Status::Ok);
+    EXPECT_EQ(response.type(), mi::RecordType::NotifyAsync);
+    EXPECT_EQ(response.status_message(), "thread-created");
+    EXPECT_EQ(*response.find("id")->as_string(), "1");
+    EXPECT_EQ(*response.find("group-id")->as_string(), "i1");
+}
+
+TEST(Response, StringsStayEscaped) {
+    mi::Response response{ mi::Record{ R"(^done,value="say \"hi\"\n")" } };
+
+    ASSERT_EQ(response.status(), mi::Status::Ok);
+    EXPECT_EQ(*response.find("value")->as_string(), R"(say \"hi\"\n)");
+}
+
+TEST(Response, ParsesListOfUnkeyedTuples) {
+    mi::Response response{ mi::Record{ R"(^done,changelist=[{name="var1",value="1"},{name="var2",value="2"}])" } };
+
+    ASSERT_EQ(response.status(), mi::Status::Ok);
+
+    const mi::Value* changelist = response.find("changelist");
+    ASSERT_NE(changelist, nullptr);
+    ASSERT_TRUE(changelist->is_list());
+    ASSERT_EQ(changelist->as_list()->size(), 2u);
+
+    const mi::Value& second = changelist->as_list()->at(1);
+    EXPECT_EQ(*second.find("name")->as_string(), "var2");
+    EXPECT_EQ(*second.find("value")->as_string(), "2");
+}
+
+TEST(Response, ParsesNestedLists) {
+    mi::Response response{ mi::Record{ R"(^done,grid=[["a","b"],[],["c"]])" } };
+
+    ASSERT_EQ(response.status(), mi::Status::Ok);
+
+    const mi::Value::List& grid = *response.find("grid")->as_list();
+    ASSERT_EQ(grid.size(), 3u);
+    EXPECT_EQ(grid.at(0).as_list()->size(), 2u);
+    EXPECT_TRUE(grid.at(1).as_list()->empty());
+    EXPECT_EQ(*grid.at(2).as_list()->at(0).as_string(), "c");
+}
+
+TEST(Value, FindReturnsNullWhenMissingOrNotATuple) {
+    mi::Response response{ mi::Record{ R"(^done,name="x",list=["a"])" } };
+
+    EXPECT_EQ(response.find("missing"), nullptr);
+    EXPECT_EQ(response.find("name")->find("anything"), nullptr); // string
+    EXPECT_EQ(response.find("list")->find("anything"), nullptr); // list
+}
+
+TEST(Value, FindReturnsFirstMatchingKey) {
+    mi::Response response{ mi::Record{ R"(^done,dup="first",dup="second")" } };
+
+    EXPECT_EQ(*response.find("dup")->as_string(), "first");
 }

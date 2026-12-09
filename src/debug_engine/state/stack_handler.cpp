@@ -36,7 +36,7 @@ void StackHandler::on_locals_listed(const mi::Response& response) {
 }
 
 void StackHandler::on_var_created(const mi::Response& response, std::string name) {
-gdb_.locals.emplace_back(response.get());
+    gdb_.locals.emplace_back(response.get());
     auto& vnode = gdb_.locals.back();
 
     vnode.set(Keynum::Exp, name); // set the expresssion parameter manually as this is not returned in the ^done,name= ... response
@@ -45,8 +45,6 @@ gdb_.locals.emplace_back(response.get());
         request_children(vnode); 
     }
 }
-
-
 
 
 void StackHandler::request_children(VNode& parent) {

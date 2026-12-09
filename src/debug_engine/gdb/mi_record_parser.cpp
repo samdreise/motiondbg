@@ -1,7 +1,9 @@
 #include "mi_record_parser.h"
 
 #include <iostream>
+#include <ostream>
 #include <string>
+#include "debug_engine/gdb/mi_records.h"
 #include "utils/string_helpers.h"
 
 namespace dbg::mi {
@@ -107,7 +109,7 @@ std::optional<Value> take_list(std::string_view& sv) {
 
     Value::List list;
     if (utl::consume_char(sv, ']')) return Value{ std::move(list) }; // empty []
-
+    if (sv.empty()) return std::nullopt;
 
     // not sure how strictly necessary this is over just != '{' but should protect against anything weird
     // ie some list=[key={value1},key={value2}] will read from the key= so this list has repeated keys
@@ -141,21 +143,39 @@ std::optional<Value> take_value(std::string_view& sv) {
     }
 }
 
-Response::StatusCode get_status_from_record(RecordType type, std::string_view status_message) {
-    using Status = Response::StatusCode;
 
-    if (type != RecordType::Result) return Status::Done; // async records (*stopped etc) aren't replies, they parsed fine
+void print_key_value(std::ostream& os, const KeyValue& key_value, size_t indent);
 
-    if (status_message == "done" || status_message == "connected") return Status::Done;
-    if (status_message == "running")                           return Status::Running;
-    if (status_message == "error")                             return Status::Error;
-    if (status_message == "exit")                              return Status::Exit;
-    return Status::Malformed;
+void print_value(std::ostream& os, const Value& value, size_t indent) {
+    std::string pad(indent, ' ');
+
+    if (const auto* str = value.as_string()) {
+        os << *str << '\n';
+    }
+
+    else if (const auto* list = value.as_list()) {
+        os << "[\n";
+        for (const Value& element : *list) {
+            os << pad << ' ';
+            print_value(os, element, indent + 1);
+        }
+        os << pad << "]\n";
+    }
+
+    else if (const auto* tuple = value.as_tuple()) {
+        os << "{\n";
+        for (const KeyValue& key_value : *tuple) print_key_value(os, key_value, indent + 1);
+        os << pad << "}\n";
+    }
+
+    else {
+        os << "<empty>\n"; // monostate
+    }
 }
 
-void print_key_value(const KeyValue& key_value, size_t indent) {
-    std::cout << std::string(indent, ' ') << key_value.key << '='; // padding for indentation
-    print_value(key_value.value, indent);
+void print_key_value(std::ostream& os, const KeyValue& key_value, size_t indent) {
+    os << std::string(indent, ' ') << key_value.key << '='; // padding for indentation
+    print_value(os, key_value.value, indent);
 }
 
 } // namespace
@@ -171,18 +191,39 @@ const Value* Value::find(std::string_view key) const {
     return nullptr; // key not found, evaluates to false
 }
 
+ResultClass get_result_class_kind(const std::string_view status_message) {
+    if (status_message == "done")      return ResultClass::Done;
+    if (status_message == "running")   return ResultClass::Running;
+    if (status_message == "connected") return ResultClass::Connected;
+    if (status_message == "exit")      return ResultClass::Exit;
+    return ResultClass::Error;
+}
 
+AsyncClass get_async_class_kind(const std::string_view status_message) {
+    if (status_message == "stopped")             return AsyncClass::Stopped;
+    if (status_message == "running")             return AsyncClass::Running;
+    if (status_message == "thread-created")      return AsyncClass::ThreadCreated;
+    if (status_message == "breakpoint-modified") return AsyncClass::BreakpointModified;
+    return AsyncClass::Other;
+}
 
 Response::Response(Record record) : record_(std::move(record)) { // Response owns it's associated record
 
     switch (record_.type) {
+        case RecordType::Log:
+        case RecordType::Console:
+        case RecordType::Target:
+        case RecordType::Prompt: {
+            status_ = Status::Null;
+            return; // stream output / prompt / other text has no class / results to parse may stay Malformed
+        }
         case RecordType::Result:
         case RecordType::ExecAsync:
         case RecordType::NotifyAsync:
         case RecordType::StatusAsync:
-            break;
+            break; // continue parsing the record
         default:
-            return; // stream output / prompt / other text has no class / results to parse may stay Malformed
+            return;  // other
     }
 
     std::string_view sv = record_.start();   // done,bkpt={...}
@@ -193,6 +234,7 @@ Response::Response(Record record) : record_(std::move(record)) { // Response own
 
     auto& results = results_.data.emplace<Value::Tuple>();
 
+    // TODO: parse bare tuples like +download
     while (utl::consume_char(sv, ',')) {    // get each ,key=value
         auto key_value = take_result(sv);
         if (!key_value) return;             // malformed, results still hold valid KeyValue pairs from before the bad parse
@@ -200,48 +242,28 @@ Response::Response(Record record) : record_(std::move(record)) { // Response own
     }
 
     if (!sv.empty()) return; // leftover characters after parsing -> malformed
+    status_ = Status::Ok;
 
-    status_code_ = get_status_from_record(record_.type, status_message_);
+    if (type() == RecordType::Result) {
+        event_class_.emplace<ResultClass>(get_result_class_kind(status_message_));
+    } else {
+        event_class_.emplace<AsyncClass>(get_async_class_kind(status_message_));
+    }
 
     // for easier access of the error message to save a bit of boilerplate
-    if (status_code_ == StatusCode::Error) {
+    const auto* result_class = std::get_if<ResultClass>(&event_class_);
+    if (result_class && *result_class == ResultClass::Error) {
         if (const Value* msg = find("msg"); msg && msg->is_string()) error_ = *msg->as_string();
     }
 }
 
 
-
-void Response::print() const {
+void Response::print(std::ostream& os) const {
     if (const Value::Tuple* results = results_.as_tuple()) {
-        for (const KeyValue& key_value : *results) print_key_value(key_value, 0);
+        for (const KeyValue& key_value : *results) print_key_value(os, key_value, 0);
     }
 }
 
-void print_value(const Value& value, size_t indent) {
-    std::string pad(indent, ' ');
 
-    if (const auto* str = value.as_string()) {
-        std::cout << *str << '\n';
-    }
-
-    else if (const auto* list = value.as_list()) {
-        std::cout << "[\n";
-        for (const Value& element : *list) {
-            std::cout << pad << ' ';
-            print_value(element, indent + 1);
-        }
-        std::cout << pad << "]\n";
-    }
-
-    else if (const auto* tuple = value.as_tuple()) {
-        std::cout << "{\n";
-        for (const KeyValue& key_value : *tuple) print_key_value(key_value, indent + 1);
-        std::cout << pad << "}\n";
-    }
-
-    else {
-        std::cout << "<empty>\n"; // monostate
-    }
-}
 
 } // namespace dbg::mi

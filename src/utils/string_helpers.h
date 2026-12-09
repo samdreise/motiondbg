@@ -52,7 +52,7 @@ inline size_t string_view_to_size_t(const std::string_view& sv) {
 }
 
 inline bool consume_char(std::string_view& sv, const char c) { // peaks front char and consumes it
-    if (sv.starts_with(c)) { sv.remove_prefix(1); return true; }
+    if (!sv.empty() && sv.starts_with(c)) { sv.remove_prefix(1); return true; }
     return false;
 }
 

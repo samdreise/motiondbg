@@ -31,6 +31,8 @@ target_sources(motiondbg_core PRIVATE
     src/debug_engine/gdb/variable_objects.cpp
     
     #debug_engine/state
+    src/debug_engine/state/async_handler.h
+    src/debug_engine/state/async_handler.cpp
     src/debug_engine/state/gdb_interface.h
     src/debug_engine/state/gdb_interface.cpp
     src/debug_engine/state/handler.h
@@ -59,6 +61,7 @@ add_executable(unit_tests
     tests/utils/string_helpers_test.cpp
     tests/debug_engine/mi3_parsing/record_test.cpp
     tests/debug_engine/mi3_parsing/record_parser_tests.cpp
+    tests/debug_engine/gdb/variable_objects_test.cpp
 )
 target_link_libraries(unit_tests PRIVATE motiondbg_core GTest::gtest_main)
 target_compile_options(unit_tests PRIVATE ${MOTIONDBG_WARNINGS})

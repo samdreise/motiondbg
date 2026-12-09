@@ -11,9 +11,9 @@
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "debug_engine/gdb/gdb_handler.h"
 #include "debug_engine/gdb/variable_objects.h" // vnode
+#include "debug_engine/state/async_handler.h"
 
 namespace dbg {
-
 
 class Handler;
 
@@ -21,6 +21,8 @@ using ResponseCallback = std::function<void(const mi::Response&)>;
 
 class GdbInterface {
 public:
+    GdbInterface() : async_(*this) {}
+
     bool start(const char* executable);
 
     void request_command(std::string& command, ResponseCallback callback);
@@ -53,6 +55,7 @@ private:
     std::map<size_t, ResponseCallback> pending_; // all current tokens corresponding to an action to take when the respective response arrives
 
     GdbHandler gdb_;
+    AsyncHandler async_;
     std::vector<Handler*> handlers_;
 
     size_t next_token_ = 1;

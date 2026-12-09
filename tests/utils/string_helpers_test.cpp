@@ -198,3 +198,41 @@ TEST(StringHelpers, take_quoted_field_as_size_t) {
     EXPECT_EQ(take_quoted_field_as_size_t(raw42), std::nullopt); // not quoted
     EXPECT_EQ(take_quoted_field_as_size_t(invalid), std::nullopt); // empty number is invalid
 }
+
+TEST(StringHelpers, find_and_consume_char) {
+    std::string_view sv = "key=value";
+    EXPECT_TRUE(find_and_consume_char(sv, '='));
+    EXPECT_EQ(sv, "value");
+
+    std::string_view first_only = "a,b,c";
+    EXPECT_TRUE(find_and_consume_char(first_only, ','));
+    EXPECT_EQ(first_only, "b,c");
+
+    std::string_view at_end = "abc,";
+    EXPECT_TRUE(find_and_consume_char(at_end, ','));
+    EXPECT_TRUE(at_end.empty());
+
+    std::string_view missing = "no comma here";
+    EXPECT_FALSE(find_and_consume_char(missing, ','));
+    EXPECT_EQ(missing, "no comma here");
+
+    std::string_view empty = {};
+    EXPECT_FALSE(find_and_consume_char(empty, ','));
+}
+
+TEST(StringHelpers, string_view_to_size_t) {
+    EXPECT_EQ(string_view_to_size_t("0"), 0u);
+    EXPECT_EQ(string_view_to_size_t("42"), 42u);
+    EXPECT_EQ(string_view_to_size_t("007"), 7u);
+}
+
+TEST(StringHelpers, peek_next_char) {
+    std::string_view sv = "{tuple}";
+    EXPECT_TRUE(peek_next_char(sv, '{'));
+    EXPECT_FALSE(peek_next_char(sv, '['));
+    EXPECT_EQ(sv, "{tuple}"); // peeking never consumes
+
+    EXPECT_TRUE(peek_next_char(sv, "[{\""));
+    EXPECT_FALSE(peek_next_char(sv, "[\""));
+    EXPECT_FALSE(peek_next_char(sv, std::string_view{}));
+}

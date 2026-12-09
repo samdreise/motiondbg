@@ -1,5 +1,7 @@
 #include "debug_engine/state/gdb_interface.h"
+#include "async_handler.h"
 #include <algorithm>
+#include <iostream>
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "debug_engine/gdb/mi_records.h"
 #include "debug_engine/state/handler.h"
@@ -58,32 +60,30 @@ void GdbInterface::pump() {
 }
 
 void GdbInterface::dispatch(const mi::Response& response) {
-    switch(response.type()) {
-        case mi::RecordType::Result: {
-            if (!response.token()) return; // we did not send this
-            auto it = pending_.find(*response.token()); // (derefencing the std::optional token)
+    if (response.status() == mi::Status::Null) return;
 
-            if (it == pending_.end()) return;
+    if (response.type() == mi::RecordType::Result) {
+        if (!response.token()) { async_.log_unexpected(response); return; }
 
-            ResponseCallback callback = std::move(it->second);
-            pending_.erase(it);
+        auto it = pending_.find(*response.token());
+        if (it == pending_.end()) { async_.log_unexpected(response); return; }
 
-            if (callback) callback(response);
-            return;
-        }
-        
-        case mi::RecordType::ExecAsync:
-        case mi::RecordType::NotifyAsync: {
-            dispatch_async(response);
-            return;
-        }
+        ResponseCallback callback = std::move(it->second);
+        pending_.erase(it);
 
-        default: return;
+        if (callback) callback(response);
+        return;
     }
+
+    if (response.get_async_class()) { async_.dispatch(response); return; }
+
+    async_.log_unexpected(response);
+
 }
 
 void GdbInterface::dispatch_async(const mi::Response &response) {
-    // TODO
+    utl::trace("GdbInterface::dispatch_async() >> ok: {}", response.ok());
+    response.print(std::cout);
 }
 
 bool GdbInterface::idle() const {
