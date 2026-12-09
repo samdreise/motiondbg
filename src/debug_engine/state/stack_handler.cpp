@@ -28,6 +28,18 @@ void StackHandler::on_var_update(const mi::Response& response) {
 
         utl::trace("\nCHANGES - name: {} value: {}", *changed_var.find("name")->as_string(), 
                    *changed_var.find("value")->as_string());
+
+        auto it = gdb_.locals.find(std::string{*changed_var.find("name")->as_string()});
+
+        assert(it != gdb_.locals.end());
+
+        auto& local = it->second;
+        
+        std::string updated_val = std::string{*changed_var.find("value")->as_string()};
+
+        local.set(Keynum::Value, updated_val);
+
+        local.print();
     }
 }
 

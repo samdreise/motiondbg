@@ -59,7 +59,7 @@ int main() {
         std::cout << "\n\n";
     }
 
-    for (size_t i = 0; i < 2; i++) {
+    for (size_t i = 0; i < 5; i++) {
         std::string next = "-exec-next";
         gdb.request_command(next, nullptr);
         gdb.pump_until_idle();
