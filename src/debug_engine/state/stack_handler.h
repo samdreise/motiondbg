@@ -3,6 +3,8 @@
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "debug_engine/gdb/variable_objects.h"
 #include "handler.h"
+#include <unordered_map>
+
 
 namespace dbg {
 
@@ -23,7 +25,12 @@ public:
 
     }
 
+    void find_local(std::string local);
+
+
 private:
+    std::unordered_map<std::string, VNode&> local_map;
+
     void on_var_update(const mi::Response& response);
 
     void on_locals_listed(const mi::Response& response); // get all locals names + request that locals be created

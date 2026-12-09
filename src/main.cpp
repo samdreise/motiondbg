@@ -53,19 +53,25 @@ int main() {
     stack.get_locals();
     gdb.pump_until_idle();
 
-    for (const auto& [name, local] : gdb.locals) {
-        std::cout << "##" << name << "##\n";
+    for (const auto& local : gdb.locals) {
         local.print();
         std::cout << "\n\n";
     }
 
-    for (size_t i = 0; i < 5; i++) {
+    for (size_t i = 0; i < 8; i++) {
         std::string next = "-exec-next";
         gdb.request_command(next, nullptr);
         gdb.pump_until_idle();
     }
 
+
+    for (const auto& local : gdb.locals) {
+        local.print();
+        std::cout << "\n\n";
+    }
+
     gdb.pump_until_idle();
+
     
     
 

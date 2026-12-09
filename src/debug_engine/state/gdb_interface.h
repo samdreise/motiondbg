@@ -36,7 +36,8 @@ public:
 
     void on_stopped();
 
-    std::map<std::string, VNode> locals;
+    std::deque<VNode> locals;
+
 
     void callback_count();
     

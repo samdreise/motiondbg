@@ -22,24 +22,28 @@ void StackHandler::on_stopped() {
     });
 }
 
+void StackHandler::find_local(std::string local) {
+
+}
+
 void StackHandler::on_var_update(const mi::Response& response) {
     const auto& changelist = response.find("changelist");
-    for (const mi::Value& changed_var : *changelist->as_list()) {
+    for (const mi::Value& changed : *changelist->as_list()) {
 
-        utl::trace("\nCHANGES - name: {} value: {}", *changed_var.find("name")->as_string(), 
-                   *changed_var.find("value")->as_string());
+        utl::trace("\nCHANGES - name: {} value: {}", *changed.find("name")->as_string(), 
+                   *changed.find("value")->as_string());
 
-        auto it = gdb_.locals.find(std::string{*changed_var.find("name")->as_string()});
+        auto it = local_map.find(std::string{*changed.find("name")->as_string()});
 
-        assert(it != gdb_.locals.end());
+        if (it == local_map.end()) {
+            utl::trace("\nStackHandler::on_var_update() >> Could not find variable: {}", *changed.find("name")->as_string());
+            return;
+        }
 
-        auto& local = it->second;
-        
-        std::string updated_val = std::string{*changed_var.find("value")->as_string()};
+        auto& var = it->second;
 
-        local.set(Keynum::Value, updated_val);
-
-        local.print();
+        std::string updated_value = std::string{*changed.find("value")->as_string()};
+        var.set(Keynum::Value, updated_value);
     }
 }
 
@@ -64,16 +68,11 @@ void StackHandler::on_locals_listed(const mi::Response& response) {
 }
 
 void StackHandler::on_var_created(const mi::Response& response, std::string exp) {
-    VNode vnode(response.get());
 
-    std::string name = std::string{vnode.name()};
-    gdb_.locals.emplace(name, std::move(vnode));
+    gdb_.locals.emplace_back(response.get());
+    auto& local = gdb_.locals.back();
 
-
-    auto it = gdb_.locals.find(name);
-    assert(it != gdb_.locals.end());
-
-    auto& local = it->second;
+    local_map.emplace(std::string{local.name()}, local);
 
     local.set(Keynum::Exp, exp); // set the expresssion parameter manually as this is not returned in the ^done,name= ... response
     
@@ -81,7 +80,6 @@ void StackHandler::on_var_created(const mi::Response& response, std::string exp)
         request_children(local); 
     }
 }
-
 
 void StackHandler::request_children(VNode& parent) {
     auto name = parent.name();
@@ -100,16 +98,19 @@ void StackHandler::get_access_groups_children(VNode& parent, VNode& access_group
 }
 
 void StackHandler::on_children_listed(const mi::Response& response, VNode& parent) {
-    const auto& children = *response.find("children")->as_list();
+    const auto& children_list = *response.find("children")->as_list();
 
-    for (const mi::Value& child : children) {
+    for (const mi::Value& child_tuple : children_list) {
 
-        VNode child_vnode(child);
+        VNode child_vnode(child_tuple);
 
         if (is_access_group(child_vnode)) {
             get_access_groups_children(parent, child_vnode);
         } else {
             parent.children.emplace_back(std::move(child_vnode));
+            VNode& child = parent.children.back();
+
+            local_map.emplace(std::string{child.name()}, child);
         }
 
     }
