@@ -1,32 +1,26 @@
 #pragma once
 #include <fstream>
-
+#include <string>
 #include <iostream>
+#include <vector>
 #include "debug_engine/gdb/mi_record_parser.h"
-namespace {
-}
+
 
 namespace dbg {
 class GdbInterface;
 
-class AsyncHandler {
-public:
+class AsyncHandler { public:
     explicit AsyncHandler(GdbInterface& gdb) : gdb_(gdb) {
         ignored_events_.open("logs/ignored_async_events.txt");
         handled_events_.open("logs/handled_async_events.txt");
         unexpected_events_.open("logs/unexpected_response_logs.txt");
     }
 
-    void log_unexpected(const mi::Response& response) {
-        caught_unexpected_ = true;
-        unexpected_events_ << response.get_record().line << "\n";
-    }
     
-    void dispatch(const mi::Response& response) {
-        ignored_events_ << response.get_record().line + "\n";
-        response.print(ignored_events_);
-        ignored_events_ << "\n\n";
-    }
+    void log_unexpected(const mi::Response& response);
+    void dispatch(const mi::Response& response);
+
+    void on_stopped(const mi::Response& response);
 
 
     ~AsyncHandler() {

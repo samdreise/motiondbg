@@ -12,6 +12,8 @@ public:
     
     explicit StackHandler (GdbInterface& gdb) : Handler("StackHandler", gdb) {}
 
+    void on_stopped() override;
+
     void get_locals() {
         std::string command = "-stack-list-locals --no-values";
 
@@ -22,6 +24,7 @@ public:
     }
 
 private:
+    void on_var_update(const mi::Response& response);
 
     void on_locals_listed(const mi::Response& response); // get all locals names + request that locals be created
     void on_var_created(const mi::Response& response, std::string name); // create the local + request it's children

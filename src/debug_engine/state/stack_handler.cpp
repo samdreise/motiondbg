@@ -15,6 +15,22 @@ bool is_access_group(const VNode& child) {
 
 }
 
+void StackHandler::on_stopped() {
+    std::string command = "-var-update --all-values *";
+    request_command(command, [this](const mi::Response& response){
+        on_var_update(response);
+    });
+}
+
+void StackHandler::on_var_update(const mi::Response& response) {
+    const auto& changelist = response.find("changelist");
+    for (const mi::Value& changed_var : *changelist->as_list()) {
+
+        utl::trace("\nCHANGES - name: {} value: {}", *changed_var.find("name")->as_string(), 
+                   *changed_var.find("value")->as_string());
+    }
+}
+
 void StackHandler::on_locals_listed(const mi::Response& response) {
 
     std::vector<std::string> local_names; // reserving enough space to fit all the locals
@@ -35,14 +51,22 @@ void StackHandler::on_locals_listed(const mi::Response& response) {
     utl::trace("\nStackHandler::on_locals_listed() >> found {} locals: {}\n", local_names.size(), local_names);
 }
 
-void StackHandler::on_var_created(const mi::Response& response, std::string name) {
-    gdb_.locals.emplace_back(response.get());
-    auto& vnode = gdb_.locals.back();
+void StackHandler::on_var_created(const mi::Response& response, std::string exp) {
+    VNode vnode(response.get());
 
-    vnode.set(Keynum::Exp, name); // set the expresssion parameter manually as this is not returned in the ^done,name= ... response
+    std::string name = std::string{vnode.name()};
+    gdb_.locals.emplace(name, std::move(vnode));
+
+
+    auto it = gdb_.locals.find(name);
+    assert(it != gdb_.locals.end());
+
+    auto& local = it->second;
+
+    local.set(Keynum::Exp, exp); // set the expresssion parameter manually as this is not returned in the ^done,name= ... response
     
-    if (vnode.find(Keynum::NumChild) != "0") {
-        request_children(vnode); 
+    if (local.find(Keynum::NumChild) != "0") {
+        request_children(local); 
     }
 }
 

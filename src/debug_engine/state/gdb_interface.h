@@ -34,7 +34,9 @@ public:
     bool idle() const;  // true when nothing is queued to send and there are no awaited respones
     bool pump_until_idle(std::chrono::milliseconds timeout = std::chrono::milliseconds(3000)); // tests / startup only (outside of program loop)
 
-    std::deque<VNode> locals;
+    void on_stopped();
+
+    std::map<std::string, VNode> locals;
 
     void callback_count();
     

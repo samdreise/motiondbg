@@ -99,6 +99,11 @@ bool GdbInterface::pump_until_idle(std::chrono::milliseconds timeout) {
     }
 }
 
+void GdbInterface::on_stopped() {
+    for (const auto& handler : handlers_) {
+        handler->on_stopped();
+    }
+}
 
 void GdbInterface::callback_count() {
     utl::trace("GdbInterface::callback_count() >> current: {}", pending_.size());

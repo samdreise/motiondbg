@@ -39,23 +39,33 @@ int main() {
     std::string bkpt = "-break-insert main";
     std::string run = "-exec-run";
     std::string enable_pretty_printers = "-enable-pretty-printing";
-    std::string next = "-exec-next";
 
     gdb.request_command(bkpt, nullptr);
     gdb.request_command(run, nullptr);
     gdb.request_command(enable_pretty_printers, nullptr);
 
-    for (size_t i = 0; i < 3; i++) {
+    for (size_t i = 0; i < 2; i++) {
+        std::string next = "-exec-next";
         gdb.request_command(next, nullptr);
+        gdb.pump_until_idle();
     }
 
     stack.get_locals();
     gdb.pump_until_idle();
 
-    for (const auto& local : gdb.locals) {
+    for (const auto& [name, local] : gdb.locals) {
+        std::cout << "##" << name << "##\n";
         local.print();
         std::cout << "\n\n";
     }
+
+    for (size_t i = 0; i < 2; i++) {
+        std::string next = "-exec-next";
+        gdb.request_command(next, nullptr);
+        gdb.pump_until_idle();
+    }
+
+    gdb.pump_until_idle();
     
     
 

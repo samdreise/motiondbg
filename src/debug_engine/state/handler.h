@@ -8,6 +8,10 @@ namespace dbg {
 class Handler {
 public:
     virtual ~Handler() { gdb_.remove_handler(*this); }
+
+    virtual void on_stopped() {};
+
+
     Handler(const Handler&) = delete;
     Handler& operator=(const Handler&) = delete;
 
