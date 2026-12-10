@@ -3,18 +3,27 @@
 #include <cassert>
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "debug_engine/gdb/variable_objects.h"
+#include "utils/error.h"
 #include "utils/trace.h"
 #include "utils/string_helpers.h"
 namespace dbg {
 
 namespace {
 
+
+
 // safely calleable
 bool is_access_group(const VNode& child) {
     return !child.type && child.exp && (*child.exp == "public" || *child.exp == "private" || *child.exp == "protected");
 }
 
+
+
 }
+
+
+
+
 
 void StackHandler::on_stopped() {
     std::string command = "-var-update --all-values *";
@@ -23,9 +32,6 @@ void StackHandler::on_stopped() {
     });
 }
 
-void StackHandler::find_local(std::string local) {
-
-}
 
 void StackHandler::on_var_update(const mi::Response& response) {
     const auto& changelist = response.find("changelist");
@@ -68,17 +74,14 @@ void StackHandler::on_locals_listed(const mi::Response& response) {
     utl::trace("\nStackHandler::on_locals_listed() >> found {} locals: {}\n", local_names.size(), local_names);
 }
 
-void StackHandler::on_var_created(const mi::Response& response, std::string exp) {
-    VNode vnode(response.get());
-    vnode.exp = std::move(exp);
+utl::Result<void> StackHandler::on_var_created(const mi::Response& response, std::string exp) {
+    auto result = VNode::from(response.get());
+    if (!result) {
 
-    std::string name = vnode.name;
-    gdb_.locals.emplace(name, std::move(vnode));
-    auto it = gdb_.locals.find(name);
-    
-    if (it->second.numchild != 0) {
-        request_children(it->second); 
     }
+
+    std::string key = vnode.name;
+
 
 }
 
@@ -120,39 +123,20 @@ void StackHandler::on_children_listed(const mi::Response& response, VNode& paren
         } 
         else 
         {
-            std::string name = child.name;
-            gdb_.locals.emplace(name, std::move(child));
-            auto it = gdb_.locals.find(name);
             
-            parent.children.push_back(&it->second); // parent now tracks the child
 
             
         }
     }
 
 
-    for (VNode* child : parent.children) {
-        if (child->numchild != 0) {
-            request_children(*child);
-        }
-    }
+//    for (VNode* child : parent.children) {
+//        if (child->numchild != 0) {
+//            request_children(*child);
+//        }
+//    }
 
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 

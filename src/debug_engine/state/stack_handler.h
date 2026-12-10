@@ -3,6 +3,7 @@
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "debug_engine/gdb/variable_objects.h"
 #include "handler.h"
+#include "utils/error.h"
 #include <unordered_map>
 
 
@@ -34,8 +35,7 @@ private:
     void on_var_update(const mi::Response& response);
 
     void on_locals_listed(const mi::Response& response); // get all locals names + request that locals be created
-    void on_var_created(const mi::Response& response, std::string name); // create the local + request it's children
-
+    utl::Result<void> on_var_created(const mi::Response& response, std::string name); // create the local + request it's children
     void request_children(VNode& parent);
     void get_access_groups_children(VNode& parent, VNode& access_group); // attach children of parent.public / parent.private (access_group) directly to parent
 

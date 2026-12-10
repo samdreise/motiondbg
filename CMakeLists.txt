@@ -16,6 +16,8 @@ add_library(motiondbg_core STATIC)
 
 target_sources(motiondbg_core PRIVATE
     #utils
+    src/utils/error.h
+    src/utils/error_log.h
     src/utils/string_helpers.h
     src/utils/string_helpers.cpp
     src/utils/trace.h
@@ -39,7 +41,6 @@ target_sources(motiondbg_core PRIVATE
     src/debug_engine/state/handler.cpp
     src/debug_engine/state/stack_handler.h
     src/debug_engine/state/stack_handler.cpp
-    
 )
 
 target_include_directories(motiondbg_core PUBLIC src)

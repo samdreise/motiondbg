@@ -7,20 +7,26 @@
 #include <functional>
 
 
-
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "debug_engine/gdb/gdb_handler.h"
 #include "debug_engine/gdb/variable_objects.h" // vnode
 #include "debug_engine/state/async_handler.h"
+#include "utils/error.h"
 
 namespace dbg {
 
 class Handler;
 
-using ResponseCallback = std::function<void(const mi::Response&)>;
+using ResponseCallback = std::function<utl::Result<void>(const mi::Response&)>;
+
+
 
 class GdbInterface {
 public:
+    struct State {
+        VNodeTree locals;
+    };
+
     GdbInterface() : async_(*this) {}
 
     bool start(const char* executable);
@@ -35,9 +41,8 @@ public:
     bool pump_until_idle(std::chrono::milliseconds timeout = std::chrono::milliseconds(3000)); // tests / startup only (outside of program loop)
 
     void on_stopped();
-
-    std::map<std::string, VNode> locals;
-
+    
+    State state;
 
     void callback_count();
     
