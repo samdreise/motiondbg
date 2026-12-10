@@ -4,13 +4,14 @@
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "debug_engine/gdb/variable_objects.h"
 #include "utils/trace.h"
+#include "utils/string_helpers.h"
 namespace dbg {
 
 namespace {
 
+// safely calleable
 bool is_access_group(const VNode& child) {
-    const auto exp = child.find(Keynum::Exp);
-    return !child.find(Keynum::Type) && exp && (*exp == "public" || *exp == "private" || *exp == "protected");
+    return !child.type && child.exp && (*child.exp == "public" || *child.exp == "private" || *child.exp == "protected");
 }
 
 }
@@ -40,10 +41,10 @@ void StackHandler::on_var_update(const mi::Response& response) {
             return;
         }
 
-        auto& var = it->second;
+        auto& vnode = it->second;
 
-        std::string updated_value = std::string{*changed.find("value")->as_string()};
-        var.set(Keynum::Value, updated_value);
+        std::string updated_value = std::string{*changed.find("value")->as_string()}; // FIXME - could get an invalid value -> change create_unescaped_string to take optional string_view
+        vnode.value = utl::create_unescaped_string(updated_value);
     }
 }
 
@@ -68,57 +69,71 @@ void StackHandler::on_locals_listed(const mi::Response& response) {
 }
 
 void StackHandler::on_var_created(const mi::Response& response, std::string exp) {
+    VNode vnode(response.get());
+    vnode.exp = std::move(exp);
 
-    gdb_.locals.emplace_back(response.get());
-    auto& local = gdb_.locals.back();
-
-    local_map.emplace(std::string{local.name()}, local);
-
-    local.set(Keynum::Exp, exp); // set the expresssion parameter manually as this is not returned in the ^done,name= ... response
+    std::string name = vnode.name;
+    gdb_.locals.emplace(name, std::move(vnode));
+    auto it = gdb_.locals.find(name);
     
-    if (local.find(Keynum::NumChild) != "0") {
-        request_children(local); 
+    if (it->second.numchild != 0) {
+        request_children(it->second); 
     }
+
 }
 
 void StackHandler::request_children(VNode& parent) {
-    auto name = parent.name();
-    std::string command = std::string{"-var-list-children --simple-values "} + std::string{name};
+    std::string command = std::string{"-var-list-children --simple-values "} + parent.name;
 
     request_command(command, [this, &parent](const mi::Response& response){ on_children_listed(response, parent); });
 
 }
 
 void StackHandler::get_access_groups_children(VNode& parent, VNode& access_group) {
-    auto name = access_group.name();
-    std::cout << name << "\n";
-    std::string command = std::string{"-var-list-children --simple-values "} + std::string{name};
+    std::string command = std::string{"-var-list-children --simple-values "} + access_group.name;
 
     request_command(command, [this, &parent](const mi::Response& response){ on_children_listed(response, parent); });
 }
 
+std::optional<std::vector<VNode>> parse_children_listed_response(const mi::Response& response) {
+    const mi::Value::List* listed_children = response.find("children")->as_list();
+    if (!listed_children) return std::nullopt;
+
+    std::vector<VNode> children;
+    children.reserve(listed_children->size());
+
+    
+    for (const mi::Value& child : *listed_children ) {
+        if (child.is_tuple()) children.emplace_back(child);
+    }
+
+    return children;
+}
+
 void StackHandler::on_children_listed(const mi::Response& response, VNode& parent) {
-    const auto& children_list = *response.find("children")->as_list();
+    auto children = parse_children_listed_response(response);
+    assert(children); //FIXME
 
-    for (const mi::Value& child_tuple : children_list) {
+    for (VNode& child : *children) {
+        if (is_access_group(child)) {
+            get_access_groups_children(parent, child);
+        } 
+        else 
+        {
+            std::string name = child.name;
+            gdb_.locals.emplace(name, std::move(child));
+            auto it = gdb_.locals.find(name);
+            
+            parent.children.push_back(&it->second); // parent now tracks the child
 
-        VNode child_vnode(child_tuple);
-
-        if (is_access_group(child_vnode)) {
-            get_access_groups_children(parent, child_vnode);
-        } else {
-            parent.children.emplace_back(std::move(child_vnode));
-            VNode& child = parent.children.back();
-
-            local_map.emplace(std::string{child.name()}, child);
+            
         }
-
     }
 
 
-    for (VNode& child : parent.children) {
-        if (child.has_children()) {
-            request_children(child);
+    for (VNode* child : parent.children) {
+        if (child->numchild != 0) {
+            request_children(*child);
         }
     }
 

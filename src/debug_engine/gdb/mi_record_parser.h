@@ -27,6 +27,7 @@ struct Value {
     const Tuple*            as_tuple()  const { return std::get_if<Tuple>(&data); }
 
     const Value* find(std::string_view key) const; // nullptr if missing
+    std::optional<std::string_view> find_string(std::string_view key) const;
 
 };
 

@@ -31,11 +31,6 @@ int main() {
 
     gdb.start("debug_target/target");
 
-
-    for (size_t i = 0; i < 12; i++) {
-        gdb.pump_until_idle();
-    }
-
     std::string bkpt = "-break-insert main";
     std::string run = "-exec-run";
     std::string enable_pretty_printers = "-enable-pretty-printing";
@@ -53,7 +48,7 @@ int main() {
     stack.get_locals();
     gdb.pump_until_idle();
 
-    for (const auto& local : gdb.locals) {
+    for (const auto& [name, local] : gdb.locals) {
         local.print();
         std::cout << "\n\n";
     }
@@ -64,8 +59,7 @@ int main() {
         gdb.pump_until_idle();
     }
 
-
-    for (const auto& local : gdb.locals) {
+    for (const auto& [name, local] : gdb.locals) {
         local.print();
         std::cout << "\n\n";
     }

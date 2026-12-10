@@ -25,7 +25,7 @@ namespace utl {
  *
  * "Hello, world!\n" will then be returned
  *
- * generally, this function is solely called by take_quoted_field as it
+ * generally, this function is solely called on an already extracted C-String as it
  * handles popping the "" of the front and back
 */
 std::optional<std::string> create_unescaped_string(std::string_view sv);

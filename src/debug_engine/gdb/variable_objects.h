@@ -57,22 +57,22 @@ enum class Keynum : int_fast8_t {
 std::optional<Keynum> string_view_to_keynum(std::string_view sv);
 std::string_view keynum_to_string(Keynum keynum);
 
-
-struct KeynumValue {
-    Keynum keynum;
-    std::string value;
-};
-
 struct VNode {
     VNode(const mi::Value& value);
 
-    std::vector<KeynumValue> data;
-    std::deque<VNode> children;
+    std::string name;
+    std::optional<std::string> exp;
+    std::optional<std::string> value;
+    std::optional<std::string> type;
+
+    size_t numchild;
+
+    bool dynamic;
+    bool frozen;
+    bool in_scope;
+
+    std::vector<VNode*> children;
     
-    std::string_view name() const;
-    bool has_children() const;
-    std::optional<std::string_view> find(Keynum keynum) const;
-    void set(Keynum keynum, std::string& value);
     void print(size_t indent = 0) const;
 
 };

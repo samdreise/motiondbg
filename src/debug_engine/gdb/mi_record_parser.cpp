@@ -1,6 +1,7 @@
 #include "mi_record_parser.h"
 
 #include <iostream>
+#include <optional>
 #include <ostream>
 #include <string>
 #include "debug_engine/gdb/mi_records.h"
@@ -189,6 +190,17 @@ const Value* Value::find(std::string_view key) const {
     }
 
     return nullptr; // key not found, evaluates to false
+}
+
+std::optional<std::string_view> Value::find_string(std::string_view key) const {
+    if (const Tuple* t = as_tuple()) {
+        for (const KeyValue& kv : *t) {
+            if (kv.key == key) return *kv.value.as_string();
+        }
+    }
+
+    return std::nullopt;
+
 }
 
 ResultClass get_result_class_kind(const std::string_view status_message) {
