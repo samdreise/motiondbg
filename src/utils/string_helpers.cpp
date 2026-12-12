@@ -1,6 +1,5 @@
 #include "utils/string_helpers.h"
-#include <optional>
-
+#include "shared/error.h"
 
 
 namespace {
@@ -9,14 +8,11 @@ inline bool is_octal_digit(char character) {
     return character >= '0' && character <= '7';
 }
 
-inline constexpr std::string_view kQuoteOrBackslash = R"("\)";
-
 } // namespace
 
 namespace utl {
 
-
-std::optional<std::string> create_unescaped_string(std::string_view sv) {
+Result<std::string> create_unescaped_string(std::string_view sv) {
     std::string buf;
     buf.reserve(sv.size()); // unescaped output is never longer than the input, so this is the only allocation
 
@@ -46,7 +42,7 @@ std::optional<std::string> create_unescaped_string(std::string_view sv) {
             continue;
         }
 
-        if (sv.empty()) return std::nullopt; // ended on a lone \, malformed
+        if (sv.empty()) return fail(ErrorKind::ReadBadField, "Attempted to convert a string ending on a lone \\: {}", sv); // ended on a lone \, malformed
 
         char unescaped;
         switch (sv.front()) {   // append all other escape types
@@ -59,67 +55,26 @@ std::optional<std::string> create_unescaped_string(std::string_view sv) {
             case 'v':   unescaped = '\v'; break;
             case '\\':  unescaped = '\\'; break;
             case '"':   unescaped = '"';  break;
-            default:    return std::nullopt;
+            default:    return fail(ErrorKind::ReadBadField, "Unknown escape sequence '{}', could not unescape string: {}", sv.front(), sv);
         }
         buf.push_back(unescaped);
         sv.remove_prefix(1); // consume the escape identifier char to continue reading rest of string
     }
 
-    return buf; // implicitly moved into the optional, no copy
+    return buf;
 }
 
-std::optional<std::string> take_quoted_field(std::string_view& sv) {
-    if (sv.empty() || sv.front() != '"') return std::nullopt;
 
-    std::optional<std::string> result;
-
-    size_t n = 1;
-    bool string_was_escaped = false;
-    while (true) {
-        n = sv.find_first_of(kQuoteOrBackslash, n);
-        if (n == std::string_view::npos) return std::nullopt; // did not find an R(") or R(\)
-
-        if (sv[n] == '"') break; // found an R(") with no preceding R(\) so this is string end
-        n += 2; // found an R(\) first, skip it and it's escaped char (in case it is an R("))
-
-        string_was_escaped = true; // additionally update flag so that create_unescaped_string will be called
-    }
-
-    std::string_view quoted_field = sv.substr(1, n - 1);
-
-
-    if (string_was_escaped) {
-        result = create_unescaped_string(quoted_field);
-    } else {
-        result = std::optional<std::string>{std::in_place, quoted_field};
-    }
-    if (!result) return std::nullopt; // malformed escape, leave sv untouched
-
-
-    sv.remove_prefix(n + 1); // pop quoted_field and it's terminating R(")
-    return result;
-
-}
-
-std::optional<size_t> take_quoted_field_as_size_t(std::string_view &sv) {
-    auto quoted_field = take_quoted_field(sv);
-    if (!quoted_field) return std::nullopt;
-
-    std::string_view contents = *quoted_field; 
-    if (contents.empty()) return std::nullopt; // "" is NaN
-
+Result<size_t> string_view_to_size_t(const std::string_view& sv) {
+    std::string_view::const_iterator it = sv.begin();
     size_t num = 0;
-
-    for (auto& c: contents) {
-        if (c < '0' || c > '9') { // char in field is NOT an integer
-            return std::nullopt;
-        }
-
-        num = num * 10 + static_cast<size_t>(c - '0');
+    while (it != sv.end()) {
+        if (std::isdigit(*it))
+            num = (num * 10) + static_cast<size_t>(*it + '0');
+        else
+            return fail(ErrorKind::ReadBadField, "Non-numeric char '{}' in field: {}", *it, sv);
     }
-
     return num;
 }
-
 } // namespace utl
 

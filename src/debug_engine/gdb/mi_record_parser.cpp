@@ -200,7 +200,6 @@ std::optional<std::string_view> Value::find_string(std::string_view key) const {
     }
 
     return std::nullopt;
-
 }
 
 ResultClass get_result_class_kind(const std::string_view status_message) {

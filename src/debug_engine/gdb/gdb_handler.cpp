@@ -328,7 +328,11 @@ void GdbHandler::reader_loop() {
         std::vector<mi::Record> current_read_records{};
 
         for (std::string& line : extract_complete_lines(pending_text)) {
-            current_read_records.emplace_back(std::move(line)); // record is owner
+            auto record = mi::Record::from(std::move(line));
+            if (!record) { // skip empty/bad/debug program outputes that that can't become a record 
+                continue; //TODO when error logger implemented
+            }
+            current_read_records.push_back(std::move(*record)); // record is owner
         }
 
 

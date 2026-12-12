@@ -1,10 +1,10 @@
 #pragma once
 
-
 #include <string>
 #include <string_view>
 #include <cstdint>
 #include <optional>
+#include "shared/error.h"
 
 
 namespace dbg::mi {
@@ -40,7 +40,8 @@ struct Record {
     std::optional<size_t> token = std::nullopt;
     std::string line;
 
-    explicit Record(std::string mi_line); // use std::move generally
+    // generally take line by passing through with std::move(line)
+    static Result<Record> from(std::string miline);
 
     // this records line with the <token> + type char (^ * = + ~ @ &) popped from front of the returned string_view
     std::string_view start() const { return std::string_view{line}.substr(cursor_); }

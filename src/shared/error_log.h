@@ -31,7 +31,7 @@ public:
 
         std::println(stderr, "{}", e); // dev echo - swap for utl::trace in the project
         
-        if (critical_error(e.kind)) critical_errors_.push_back(e);
+        if (error_was_critical(e.kind)) critical_errors_.push_back(e);
     
     }
 

@@ -11,13 +11,13 @@
 #include "debug_engine/gdb/gdb_handler.h"
 #include "debug_engine/gdb/variable_objects.h" // vnode
 #include "debug_engine/state/async_handler.h"
-#include "utils/error.h"
+#include "shared/error.h"
 
 namespace dbg {
 
 class Handler;
 
-using ResponseCallback = std::function<utl::Result<void>(const mi::Response&)>;
+using ResponseCallback = std::function<Result<void>(const mi::Response&)>;
 
 
 
@@ -26,10 +26,10 @@ public:
     struct State {
         VNodeTree locals;
     };
-
     GdbInterface() : async_(*this) {}
 
     bool start(const char* executable);
+
 
     void request_command(std::string& command, ResponseCallback callback);
 

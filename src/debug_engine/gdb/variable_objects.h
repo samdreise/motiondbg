@@ -8,7 +8,7 @@
 #include <optional>
 #include <expected>
 
-#include "utils/error.h"
+#include "shared/error.h"
 #include "mi_record_parser.h"
 
 
@@ -80,19 +80,17 @@ struct VNode {
     NodeID parent = kNoNode;
     std::vector<NodeID> child_ids;
 
-
-    [[nodiscard]] static std::expected<VNode, utl::Error> from(const mi::Value& v);
+    [[nodiscard]] static std::expected<VNode, Error> from(const mi::Value& v);
     void print(size_t indent = 0) const;
-
 };
 
 
 
 class VNodeTree {
 public:
-    std::expected<VNode*, utl::Error> find(NodeID id) {
+    std::expected<VNode*, Error> find(NodeID id) {
         const auto i = static_cast<size_t>(id);
-        if (i >= nodes_.size()) return fail(utl::ErrorKind::VNodeNotFound, "NodeID {} out of range (size {})", i, nodes_.size());
+        if (i >= nodes_.size()) return fail(ErrorKind::VNodeLookupFailed, "NodeID {} out of range (size {})", i, nodes_.size());
 
         return &nodes_[i];
     }
@@ -104,10 +102,10 @@ public:
         return id;
     }
 
-    std::expected<VNode*, utl::Error> find(std::string name) {
+    std::expected<VNode*, Error> find(std::string name) {
         auto it = map_.find(name);
         
-        if (it == map_.end()) return fail(utl::ErrorKind::VNodeNotFound, "Could not find VNode: {}", name);
+        if (it == map_.end()) return fail(ErrorKind::VNodeLookupFailed, "Could not find VNode: {}", name);
 
         auto& vnode = nodes_[static_cast<size_t>(it->second)];
 
@@ -115,20 +113,16 @@ public:
     }
 
 
-    std::expected<std::vector<VNode*>, utl::Error> get_children(NodeID id) {
+    std::expected<std::vector<VNode*>, Error> get_children(NodeID id) {
         auto& parent = nodes_[static_cast<size_t>(id)];
         std::vector<VNode*> children;
 
         children.reserve(parent.numchild);
         for (const auto child_id : parent.child_ids) {
-            auto child = find(child_id);
-            if (!child) {
-                utl::Error e = std::move(child.error());
-                e.message = std::format("When finding children of '{}': {}", parent.name, e.message);
-                return std::unexpected{ std::move(e) };
-            }
+            auto result = find(child_id);
+            if (!result) return add_fail_context(result, "When finding children of '{}'", parent.name);
 
-            children.push_back(*child);
+            children.push_back(*result);
         }
 
         return children;

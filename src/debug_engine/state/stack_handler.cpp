@@ -3,7 +3,7 @@
 #include <cassert>
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "debug_engine/gdb/variable_objects.h"
-#include "utils/error.h"
+#include "shared/error.h"
 #include "utils/trace.h"
 #include "utils/string_helpers.h"
 namespace dbg {
@@ -27,13 +27,13 @@ bool is_access_group(const VNode& child) {
 
 void StackHandler::on_stopped() {
     std::string command = "-var-update --all-values *";
-    request_command(command, [this](const mi::Response& response){
-        on_var_update(response);
-    });
+//    request_command(command, [this](const mi::Response& response){
+//        on_var_update(response);
+//    });
 }
 
 
-void StackHandler::on_var_update(const mi::Response& response) {
+Result<> StackHandler::on_var_update(const mi::Response& response) {
     const auto& changelist = response.find("changelist");
     for (const mi::Value& changed : *changelist->as_list()) {
 
@@ -44,7 +44,7 @@ void StackHandler::on_var_update(const mi::Response& response) {
 
         if (it == local_map.end()) {
             utl::trace("\nStackHandler::on_var_update() >> Could not find variable: {}", *changed.find("name")->as_string());
-            return;
+            //return;
         }
 
         auto& vnode = it->second;
@@ -54,7 +54,7 @@ void StackHandler::on_var_update(const mi::Response& response) {
     }
 }
 
-void StackHandler::on_locals_listed(const mi::Response& response) {
+Result<> StackHandler::on_locals_listed(const mi::Response& response) {
 
     std::vector<std::string> local_names; // reserving enough space to fit all the locals
     local_names.reserve(response.find("locals")->as_list()->size());
@@ -65,37 +65,37 @@ void StackHandler::on_locals_listed(const mi::Response& response) {
         std::string command = std::string{"-var-create - * "} + name;
 
 
-        request_command(command, [this, name = std::move(name)](const mi::Response& response){
-            on_var_created(response, name); 
-        });
+//        request_command(command, [this, name = std::move(name)](const mi::Response& response){
+//            on_var_created(response, name); 
+//        });
 
         local_names.emplace_back(*name_value.as_string());
     }
     utl::trace("\nStackHandler::on_locals_listed() >> found {} locals: {}\n", local_names.size(), local_names);
 }
 
-utl::Result<void> StackHandler::on_var_created(const mi::Response& response, std::string exp) {
+Result<void> StackHandler::on_var_created(const mi::Response& response, std::string exp) {
     auto result = VNode::from(response.get());
     if (!result) {
 
     }
 
-    std::string key = vnode.name;
+ //   std::string key = vnode.name;
 
 
 }
 
-void StackHandler::request_children(VNode& parent) {
-    std::string command = std::string{"-var-list-children --simple-values "} + parent.name;
+//void StackHandler::request_children(VNode& parent) {
+//    std::string command = std::string{"-var-list-children --simple-values "} + parent.name;
 
-    request_command(command, [this, &parent](const mi::Response& response){ on_children_listed(response, parent); });
+//    request_command(command, [this, &parent](const mi::Response& response){ on_children_listed(response, parent); });
 
-}
+//}
 
-void StackHandler::get_access_groups_children(VNode& parent, VNode& access_group) {
+Result<> StackHandler::get_access_groups_children(VNode& parent, VNode& access_group) {
     std::string command = std::string{"-var-list-children --simple-values "} + access_group.name;
 
-    request_command(command, [this, &parent](const mi::Response& response){ on_children_listed(response, parent); });
+//    request_command(command, [this, &parent](const mi::Response& response){ on_children_listed(response, parent); });
 }
 
 std::optional<std::vector<VNode>> parse_children_listed_response(const mi::Response& response) {
@@ -107,13 +107,13 @@ std::optional<std::vector<VNode>> parse_children_listed_response(const mi::Respo
 
     
     for (const mi::Value& child : *listed_children ) {
-        if (child.is_tuple()) children.emplace_back(child);
+//        if (child.is_tuple()) children.emplace_back(child);
     }
 
     return children;
 }
 
-void StackHandler::on_children_listed(const mi::Response& response, VNode& parent) {
+Result<> StackHandler::on_children_listed(const mi::Response& response, VNode& parent) {
     auto children = parse_children_listed_response(response);
     assert(children); //FIXME
 

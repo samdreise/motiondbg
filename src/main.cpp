@@ -1,22 +1,28 @@
 #include <iostream>
-#include "debug_engine/gdb/mi_record_parser.h"
-#include "debug_engine/gdb/mi_records.h"
-#include "debug_engine/state/gdb_interface.h"
-#include "debug_engine/state/stack_handler.h"
-#include "test_mi_line_sender.h"
-#include "debug_engine/gdb/variable_objects.h"
-#include "utils/error_log.h"
+#include "shared/error.h"
+
+
+Result<> foo() {
+    return fail(ErrorKind::UnexpectedValueField, "Failed at leaf: {}", 0);
+}
+
+Result<> bar() {
+    auto r = foo();
+    if (!r) return add_fail_context(std::move(r.error()), "Called a function that failed, number: {}", 1);
+
+    return {}; // success - a Result<> (Result<void>) needs this, falling off the end is undefined behaviour
+}
+
 
 int main() {
 
-    
-    
 
-
+    auto r = bar();
+    if (!r) std::cout << std::format("{}\n", r.error()); // only touch .error() when there is one
 
     //gdb.add_test_reponse_to_command(record);
     //gdb.print_locals();
 
-    
+
     return 0;
 }
