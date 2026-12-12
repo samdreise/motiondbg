@@ -57,12 +57,20 @@ enum class Keynum : int_fast8_t {
     Format,             // format
 };
 
-std::optional<Keynum> string_view_to_keynum(std::string_view sv);
-std::string_view keynum_to_string(Keynum keynum);
-
 
 enum class NodeID : uint32_t {};
-constexpr NodeID kNoNode{ UINT32_MAX };
+
+
+/**
+ * @brief - gdb's 'in_scope' field from -var-update, one of "true" / "false" / "invalid"
+ */
+enum class Scope : uint_fast8_t {
+    InScope,
+    OutOfScope,     
+    Invalid,        // "invalid" - program was recompiled, var should be deleted
+};
+
+[[nodiscard]] Result<Scope> scope_from_string(std::string_view sv);
 
 /**
  * @brief - one gdb variable object (can be either the root or child) - stored in a VNodeTree
@@ -83,13 +91,13 @@ struct VNode {
     std::optional<std::string> value;
     std::optional<std::string> type;
 
-    size_t numchild = 0;
+    size_t numchild = 0;    // funky behaviour with dynamic objects, check "has_more" aswell
 
-    bool dynamic  = false;
-    bool frozen   = false;
-    bool in_scope = true;   // in-scope is only reported on update so initialize to true
-                            // (it should be given we create our tree from in scope locals)
-    
+    bool dynamic  = false;  // not present in response = false, dynamic="1" = true
+    bool frozen   = false;  // gdb only sends frozen="1" when true with -var-set-frozen
+    Scope scope   = Scope::InScope; // gdb's 'in_scope' - only reported on -var-update, so initialize to InScope
+                                    // (it should be, given we create our tree from in scope locals)
+
 
     std::optional<NodeID> parent;
     std::vector<NodeID> child_ids;      // filled by calling VNodeTree::add() on all corresponding children
@@ -98,7 +106,8 @@ struct VNode {
      * @brief - create a VNode from the response of either -var-create (root VNode) 
      * or -var-list-children (child VNode)
      *
-     * Fails if v is not a tuple, has no 'name', or 'value' / 'numchild' can't be read.
+     * Fails if v is not a tuple, has no 'name' or 'numchild' (both fields are expected for
+     * above commands), or 'value' / 'numchild' can't be read.
      *
      * Note that a missing 'value' is not an error as value may be left empty as there are some cases
      * where it is expected not to have a field, ie:
@@ -115,7 +124,7 @@ struct VNode {
 
 
 /**
- * @brief - owns every VNode and keeps the parent <-> child links valid, uses NodeID indexing
+ * @brief - owns every VNode and keeps the parent <-> child links valid via uses NodeID indexing
  * to avoid dangling pointers.
  *
  * Nodes are stored in a std::vector, hence calling add() may invalidate any reference held of a 

@@ -100,6 +100,7 @@ public:
 
 
     const Record& get_record() const { return record_; }
+    std::string_view get_line() const { return record_.line; } // view of the raw line recieved from gdb
     const Value& get() const { return results_; } // top level is always a Tuple once parsed
 
     const Value* find(std::string_view key) const { return results_.find(key); } // shortcut for get().find()

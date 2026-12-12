@@ -70,7 +70,6 @@ Result<size_t> string_view_to_size_t(const std::string_view& sv) {
     size_t num = 0;
     while (it != sv.end()) {
         if (*it >= '0' && *it <= '9') {
-
             num = (num * 10) + static_cast<size_t>(*it - '0');
             it++;
         }

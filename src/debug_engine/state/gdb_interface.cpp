@@ -10,12 +10,12 @@ namespace dbg {
 
 using Clock = std::chrono::steady_clock;
 
-bool GdbInterface::start(const char* executable) {
-    return gdb_.start(executable);
+Result<> GdbInterface::start(const char* executable) {
+    return gdb_h_.start(executable); //TODO - should catch failure here and log it
 }
 
 
-void GdbInterface::request_command(std::string& command, ResponseCallback callback) {
+void GdbInterface::request_command(std::string command, ResponseCallback callback) {
     const size_t token = next_token_++; // before increment
     pending_.emplace(token, std::move(callback));
 
@@ -33,8 +33,9 @@ void GdbInterface::remove_handler(Handler &handler) {
 void GdbInterface::send_commands() {
     for (const Pending& p : send_queue_) {
 
-        if (!gdb_.send_command(p.command, p.token)) {
-            utl::trace("\n[ERROR] GdbInterface::send_commands >> failed to send: {}\n", p.command);
+        auto sent = gdb_h_.send_command(p.command, p.token);
+        if (!sent) {
+            error_h_.report(add_fail_context(sent, "Could not send '{}'", p.command).error());
             pending_.erase(p.token); // will not get a response
         }
         
@@ -46,7 +47,7 @@ void GdbInterface::send_commands() {
 void GdbInterface::pump() {
     send_commands();
 
-    gdb_.drain_records(inbox_);
+    gdb_h_.drain_records(inbox_);
 
     for (mi::Record& record : inbox_) {
         const mi::Response response{std::move(record)};
@@ -62,21 +63,26 @@ void GdbInterface::dispatch(const mi::Response& response) {
     if (response.status() == mi::Status::Null) return;
 
     if (response.type() == mi::RecordType::Result) {
-        if (!response.token()) { async_.log_unexpected(response); return; }
+        if (!response.token()) { async_h_.log_unexpected(response); return; }
 
         auto it = pending_.find(*response.token());
-        if (it == pending_.end()) { async_.log_unexpected(response); return; }
+        if (it == pending_.end()) { async_h_.log_unexpected(response); return; }
 
         ResponseCallback callback = std::move(it->second);
         pending_.erase(it);
 
-        if (callback) callback(response);
+        if (response.get_result_class() == mi::ResultClass::Running) target_running_ = true;
+
+        if (callback) {
+            auto result = callback(response);
+            if (!result) error_h_.report(result.error()); // top level callsite of a bad callback - logged here
+        }
         return;
     }
 
-    if (response.get_async_class()) { async_.dispatch(response); return; }
+    if (response.get_async_class()) { async_h_.dispatch(response); return; }
 
-    async_.log_unexpected(response);
+    async_h_.log_unexpected(response);
 
 }
 
@@ -86,7 +92,7 @@ void GdbInterface::dispatch_async(const mi::Response &response) {
 }
 
 bool GdbInterface::idle() const {
-    return send_queue_.empty() && pending_.empty(); // nothing to do
+    return send_queue_.empty() && pending_.empty() && !target_running_; // nothing to do
 }
 
 bool GdbInterface::pump_until_idle(std::chrono::milliseconds timeout) {
@@ -94,11 +100,12 @@ bool GdbInterface::pump_until_idle(std::chrono::milliseconds timeout) {
     while (true) {
         pump();
         if (idle()) return true; // nothing to do occured before deadline
-        if (!gdb_.wait_for_records(deadline)) return false; // read attempts took longer than the deadline meaning not all pending_ were handled - gdb gone?
+        if (!gdb_h_.wait_for_records(deadline)) return false; // read attempts took longer than the deadline meaning not all pending_ were handled - gdb gone?
     }
 }
 
 void GdbInterface::on_stopped() {
+    target_running_ = false;
     for (const auto& handler : handlers_) {
         handler->on_stopped();
     }

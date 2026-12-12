@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "debug_engine/state/gdb_interface.h"
 
@@ -15,14 +16,24 @@ public:
     Handler(const Handler&) = delete;
     Handler& operator=(const Handler&) = delete;
 
-    void request_command(std::string& command, ResponseCallback callback = nullptr);
+    /**
+     * @brief - send a command to gdb and the actions taken on the command response (the callback)
+     *
+     * Callback's will not be run for commands which fail to parse or are some response of type ^error.
+     * Either such case will be logged as an Error.
+     *
+     * @usage:
+     *
+     *   request_command("-var-list-children --simple-values " + name, [this, parent](const mi::Response& response) {
+     *       return on_children_listed(response, parent);
+     *   });
+     */
+    void request_command(std::string command, ResponseCallback callback = nullptr);
 
     const std::string type;
 
 protected:
     explicit Handler(const char* handler_type, GdbInterface& gdb);
-
-    virtual void on_response_error(const char* args, const mi::Response& response);
 
     GdbInterface& gdb_;
 };

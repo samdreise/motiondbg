@@ -5,11 +5,12 @@
 #include <csignal>
 #include <cstdio>
 #include <iterator>
-
+#include <print>
 #include <fcntl.h>
 #include <sys/wait.h>
 #include <unistd.h>
-
+#include <iostream>
+#include "shared/error.h"
 #include "utils/trace.h"
 
 
@@ -22,7 +23,7 @@ namespace {
 constexpr int COMMAND_NOT_FOUND = 127; // used if execlp gdb falls through
 
 
-// gdb's argv
+// argv sent to gdb on start
 constexpr const char* GDB_MI3_ARGS[] = {
     "gdb",
     "--quiet",
@@ -72,24 +73,29 @@ std::vector<std::string> extract_complete_lines(std::string& pending_text) {
 namespace dbg {
 
 GdbHandler::~GdbHandler() {
-    stop();
+    stop(); // FIXME - return type ignored
 }
 
 
-bool GdbHandler::start(const std::string_view executable) {
+Result<> GdbHandler::start(const std::string_view executable) {
 
     if (pid_ != -1) {
-        return false;
+        return fail(ErrorKind::GdbRuntime, "Attemping to start and already running gdb instance, was running at pid: {}", pid_);
     }
 
-    // gdb's command line: the fixed mi3 args, then the executable to debug (if any)
+    // building the start command
     std::vector<std::string> args(std::begin(GDB_MI3_ARGS), std::end(GDB_MI3_ARGS));
 
-    if (!executable.empty()) {
+
+    // TODO - begin debugging a program after gdb has been started
+    // for now it must be launched onto a debug target
+    assert(!executable.empty()); // TEMPORARY
+
+    if (!executable.empty()) { 
         args.emplace_back(executable);
     }
 
-    // execvp needs null terminated array of chars
+    // execvp takes null terminated array of chars
     std::vector<char*> gdb_argv;
     gdb_argv.reserve(args.size() + 1);
     for (std::string& arg : args) {
@@ -110,15 +116,13 @@ bool GdbHandler::start(const std::string_view executable) {
 
     // O_CLOEXEC the pipe ends close themselves when gdb is exec'd
     if (pipe2(to_gdb, O_CLOEXEC) == -1) {
-        perror("GdbHandler::Start -> pipe to_gdb failed");
-        return false;
+        return fail(ErrorKind::GdbPipe, "Pipe to_gdb failed");
     }
 
     if (pipe2(from_gdb, O_CLOEXEC) == -1) {
-        perror("GdbHandler::Start -> pipe from_gdb failed");
         close(to_gdb[0]);
         close(to_gdb[1]);
-        return false;
+        return fail(ErrorKind::GdbPipe, "Pipe from_gdb failed on initialization");
     }
 
 
@@ -126,12 +130,11 @@ bool GdbHandler::start(const std::string_view executable) {
     pid_t pid = fork(); // #### ---- FORK AROUND AND FIND OUT ---- #### //
 
     if (pid == -1) {
-        perror("GdbHandler::Start -> process forking failed");
         close(to_gdb[0]);
         close(to_gdb[1]);
         close(from_gdb[0]);
         close(from_gdb[1]);
-        return false;
+        return fail(ErrorKind::GdbRuntime, "Could not spawn child process");
     }
 
 
@@ -155,7 +158,7 @@ bool GdbHandler::start(const std::string_view executable) {
 
 
         //fell through error handling
-        perror("GdbHandler::Start -> execvp gdb fell through");
+        std::println(std::cerr, "Execvp when attemping to start gdb fell through");
         _exit(COMMAND_NOT_FOUND); // (code 127)
     }
 
@@ -174,34 +177,41 @@ bool GdbHandler::start(const std::string_view executable) {
     reader_done_ = false;
     reader_thread_ = std::thread(&GdbHandler::reader_loop, this);
 
-    return true;
+    return {}; // success
 }
 
 
-
+// TODO - implement dedicated logger for keeping track of child process health, might move stop() away from returning a Result<>
 // I made this when I was learning about signals, can probably just jump to SIGKILL after "-gdb-exit" fail's
-void GdbHandler::stop() {
+Result<> GdbHandler::stop() {
+    std::string exit_log; // log the progress of killing the child process, for debugging purposes
+    //bool exited_cleanly = false;
+
 
     if (pid_ == -1) { // process is already stopped
-        return;
+        return fail(ErrorKind::GdbRuntime, "Attempted to stop an already stopped gdb");
     }
 
-    send_command("-gdb-exit"); // quit request first w builtin command so gdb can do cleanup
+    auto exit_command_send_result = send_command("-gdb-exit"); // quit request first w builtin command so gdb can do cleanup
 
 
     close(fd_to_gdb_); //gdb reads EOF on stdin
     fd_to_gdb_ = -1; //sentinel value
 
     bool exit_success = wait_for_exit(500); // give gdb time to process exit requst before escalating
+    //if (exit_success) exited_cleanly = true;
 
-    // gdb did not quit by itself (it is stuck in something - heehee)
+
+    // gdb did not quit by itself (it is stuck in something)
     // SIGINT was consumed(?) internally by gdb so we use TERM instead
-    if (!exit_success) {
+    if (!exit_command_send_result || !exit_success) {
+        exit_log.append("Attemped -gdb-exit to indirectly reap child, FAILED - reaping child with SIGTERM");
         kill(pid_, SIGTERM);
         exit_success = wait_for_exit(2000);
     }
 
     if (!exit_success) {
+        exit_log.append("\nAttempted reaping child with SIGTERM, FAILED - reaping child with SIGKILL");
         kill(pid_, SIGKILL);
         waitpid(pid_, nullptr, 0);
     }
@@ -211,10 +221,12 @@ void GdbHandler::stop() {
     }
 
     close(fd_from_gdb_); //exit status collected
+    //size_t gdb_exit_status = fd_from_gdb_; // Not currently logging exit
     fd_from_gdb_ = -1;
     pid_ = -1;
-}
 
+    return {};  // TODO - implement noncritical logging for keeping track of things like how gdb exited
+}
 
 bool GdbHandler::wait_for_exit(int timeout_ms) {
 
@@ -258,10 +270,10 @@ bool GdbHandler::process_active() const {
 }
 
 
-bool GdbHandler::send_command(const std::string& args, std::optional<size_t> token) {
+Result<> GdbHandler::send_command(const std::string& args, std::optional<size_t> token) {
 
     if (!process_active()) {
-        return false;
+        return fail(ErrorKind::GdbRuntime, "Attempted to send a command to nonexistant child gdb process");
     }
 
 
@@ -283,7 +295,7 @@ bool GdbHandler::send_command(const std::string& args, std::optional<size_t> tok
 }
 
 
-bool GdbHandler::write_all(int fd, const char* buf, size_t buf_bytes) {
+Result<> GdbHandler::write_all(int fd, const char* buf, size_t buf_bytes) {
 
     while (buf_bytes > 0) { // there are bytes to be written
 
@@ -294,14 +306,14 @@ bool GdbHandler::write_all(int fd, const char* buf, size_t buf_bytes) {
         }
 
         if (n <= 0) {
-            return false; // did not write all bytes, was not interrupted by a signal -> write fail
+            return fail(ErrorKind::GdbPipe, "Could not write {} bytes to gdb, unable to send: {}", n, buf_bytes); // did not write all bytes, was not interrupted by a signal -> write fail
         }
 
         buf += n; // index n bytes into buf from current write
         buf_bytes -= static_cast<size_t>(n); // reflect number of bytes left to be written
     }
 
-    return true;
+    return {};
 }
 
 

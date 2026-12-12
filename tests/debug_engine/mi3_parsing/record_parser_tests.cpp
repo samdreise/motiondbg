@@ -7,15 +7,20 @@ using namespace dbg;
 
 namespace {
 
+// Helper
+mi::Record make_record(std::string line) {
+    return mi::Record::from(std::move(line)).value();
+}
+
 mi::Status get_status_of_line(std::string line) {
-    return mi::Response{ mi::Record{ std::move(line) } }.status();
+    return mi::Response{ make_record(std::move(line)) }.status();
 }
 
 } // namespace
 
 TEST(Response, ParsesBreakpointDialogueCorrectly) {
     TestMiLineSender sender(MILINES_PATH); //defined in CMakeLists
-    mi::Response response{ mi::Record{ sender.gets() } };
+    mi::Response response{ make_record(sender.gets()) };
 
     ASSERT_EQ(response.status(), mi::Status::Ok);
     EXPECT_EQ(response.status_message(), "done");
@@ -70,7 +75,7 @@ TEST(Response, ParsesBreakpointDialogueCorrectly) {
 TEST(Response, ParsesKeyedListOfTuples) {
     TestMiLineSender sender(MILINES_PATH);
     sender.gets(); // skip the breakpoint line
-    mi::Response response{ mi::Record{ sender.gets() } };
+    mi::Response response{ make_record(sender.gets()) };
 
     ASSERT_EQ(response.status(), mi::Status::Ok);
 
@@ -88,7 +93,7 @@ TEST(Response, ParsesKeyedListOfTuples) {
 }
 
 TEST(Response, SimpleTokenAndDoneResponse) {
-    mi::Response response{ mi::Record{ "7^done" } };
+    mi::Response response{ make_record("7^done") };
 
     EXPECT_EQ(response.status(), mi::Status::Ok);
     EXPECT_EQ(response.token(), 7u);
@@ -98,7 +103,7 @@ TEST(Response, SimpleTokenAndDoneResponse) {
 }
 
 TEST(Response, ErrorMessageSuccessfullyCaptured) {
-    mi::Response response{ mi::Record{ R"(^error,msg="No symbol \"x\" in current context.")" } };
+    mi::Response response{ make_record(R"(^error,msg="No symbol \"x\" in current context.")") };
 
     EXPECT_EQ(response.status(), mi::Status::Ok);
     EXPECT_EQ(response.status_message(), "error");
@@ -106,8 +111,8 @@ TEST(Response, ErrorMessageSuccessfullyCaptured) {
 }
 
 TEST(Response, RunningOrExit) {
-    mi::Response running{ mi::Record{ "^running" } };
-    mi::Response exit{ mi::Record{ "^exit" } };
+    mi::Response running{ make_record("^running") };
+    mi::Response exit{ make_record("^exit") };
 
     EXPECT_EQ(running.status(), mi::Status::Ok);
     EXPECT_EQ(running.status_message(), "running");
@@ -116,9 +121,9 @@ TEST(Response, RunningOrExit) {
 }
 
 TEST(Response, ParsesAsyncStoppedRecord) {
-    mi::Response response{ mi::Record{
+    mi::Response response{ make_record(
         R"(*stopped,reason="breakpoint-hit",bkptno="1",frame={func="main",args=[],line="19"},thread-id="1",stopped-threads="all")"
-    } };
+    ) };
 
     ASSERT_EQ(response.status(), mi::Status::Ok);
     EXPECT_EQ(response.type(), mi::RecordType::ExecAsync);
@@ -153,14 +158,14 @@ TEST(Response, StreamOrPromptRecordHandling) {
 }
 
 TEST(Response, ProgramOutputStaysMalformed) {
-    mi::Response response{ mi::Record{ "Hello world" } };
+    mi::Response response{ make_record("Hello world") };
 
     EXPECT_EQ(response.status(), mi::Status::Malformed);
     EXPECT_EQ(response.find("anything"), nullptr);
 }
 
 TEST(Response, MalformedKeepsResultsParsedBeforeTheError) {
-    mi::Response response{ mi::Record{ R"(^done,good="1",bad=)" } };
+    mi::Response response{ make_record(R"(^done,good="1",bad=)") };
 
     EXPECT_EQ(response.status(), mi::Status::Malformed);
 
@@ -171,26 +176,26 @@ TEST(Response, MalformedKeepsResultsParsedBeforeTheError) {
 }
 
 TEST(Response, NoTokenWhenNoneGiven) {
-    mi::Response response{ mi::Record{ "^done" } };
+    mi::Response response{ make_record("^done") };
 
     EXPECT_EQ(response.token(), std::nullopt);
 }
 
 TEST(Response, ErrorWithoutMsgHasEmptyErrorMessage) {
-    mi::Response response{ mi::Record{ "^error" } };
+    mi::Response response{ make_record("^error") };
 
     EXPECT_EQ(response.status(), mi::Status::Ok);
     EXPECT_EQ(response.error_message(), "");
 }
 
 TEST(Response, DoneNeverSetsErrorMessage) {
-    mi::Response response{ mi::Record{ R"(^done,msg="not an error")" } };
+    mi::Response response{ make_record(R"(^done,msg="not an error")") };
 
     EXPECT_EQ(response.error_message(), "");
 }
 
 TEST(Response, ParsesNotifyAsyncRecord) {
-    mi::Response response{ mi::Record{ R"(=thread-created,id="1",group-id="i1")" } };
+    mi::Response response{ make_record(R"(=thread-created,id="1",group-id="i1")") };
 
     ASSERT_EQ(response.status(), mi::Status::Ok);
     EXPECT_EQ(response.type(), mi::RecordType::NotifyAsync);
@@ -200,14 +205,14 @@ TEST(Response, ParsesNotifyAsyncRecord) {
 }
 
 TEST(Response, StringsStayEscaped) {
-    mi::Response response{ mi::Record{ R"(^done,value="say \"hi\"\n")" } };
+    mi::Response response{ make_record(R"(^done,value="say \"hi\"\n")") };
 
     ASSERT_EQ(response.status(), mi::Status::Ok);
     EXPECT_EQ(*response.find("value")->as_string(), R"(say \"hi\"\n)");
 }
 
 TEST(Response, ParsesListOfUnkeyedTuples) {
-    mi::Response response{ mi::Record{ R"(^done,changelist=[{name="var1",value="1"},{name="var2",value="2"}])" } };
+    mi::Response response{ make_record(R"(^done,changelist=[{name="var1",value="1"},{name="var2",value="2"}])") };
 
     ASSERT_EQ(response.status(), mi::Status::Ok);
 
@@ -222,7 +227,7 @@ TEST(Response, ParsesListOfUnkeyedTuples) {
 }
 
 TEST(Response, ParsesNestedLists) {
-    mi::Response response{ mi::Record{ R"(^done,grid=[["a","b"],[],["c"]])" } };
+    mi::Response response{ make_record(R"(^done,grid=[["a","b"],[],["c"]])") };
 
     ASSERT_EQ(response.status(), mi::Status::Ok);
 
@@ -234,7 +239,7 @@ TEST(Response, ParsesNestedLists) {
 }
 
 TEST(Value, FindReturnsNullWhenMissingOrNotATuple) {
-    mi::Response response{ mi::Record{ R"(^done,name="x",list=["a"])" } };
+    mi::Response response{ make_record(R"(^done,name="x",list=["a"])") };
 
     EXPECT_EQ(response.find("missing"), nullptr);
     EXPECT_EQ(response.find("name")->find("anything"), nullptr); // string
@@ -242,7 +247,7 @@ TEST(Value, FindReturnsNullWhenMissingOrNotATuple) {
 }
 
 TEST(Value, FindReturnsFirstMatchingKey) {
-    mi::Response response{ mi::Record{ R"(^done,dup="first",dup="second")" } };
+    mi::Response response{ make_record(R"(^done,dup="first",dup="second")") };
 
     EXPECT_EQ(*response.find("dup")->as_string(), "first");
 }

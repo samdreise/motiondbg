@@ -39,10 +39,10 @@ target_sources(motiondbg_core PRIVATE
     src/debug_engine/state/async_handler.cpp
     src/debug_engine/state/gdb_interface.h
     src/debug_engine/state/gdb_interface.cpp
-    #src/debug_engine/state/handler.h
-    #src/debug_engine/state/handler.cpp
-    #src/debug_engine/state/stack_handler.h
-    #src/debug_engine/state/stack_handler.cpp
+    src/debug_engine/state/handler.h
+    src/debug_engine/state/handler.cpp
+    src/debug_engine/state/stack_handler.h
+    src/debug_engine/state/stack_handler.cpp
 )
 
 target_include_directories(motiondbg_core PUBLIC src)
@@ -60,17 +60,17 @@ target_compile_options(motiondbg PRIVATE ${MOTIONDBG_WARNINGS})
 enable_testing()
 find_package(GTest REQUIRED)
 
-#add_executable(unit_tests
-    #tests/utils/string_helpers_test.cpp
-    #tests/debug_engine/mi3_parsing/record_test.cpp
-    #tests/debug_engine/mi3_parsing/record_parser_tests.cpp
-    #tests/debug_engine/gdb/variable_objects_test.cpp
-    #)
-    #target_link_libraries(unit_tests PRIVATE motiondbg_core GTest::gtest_main)
-    #target_compile_options(unit_tests PRIVATE ${MOTIONDBG_WARNINGS})
-    #target_compile_definitions(unit_tests PRIVATE
-    #MILINES_PATH="${CMAKE_SOURCE_DIR}/tests/debug_engine/mi3_parsing/milines.txt"
-    #)
+add_executable(unit_tests
+    tests/utils/string_helpers_test.cpp
+    tests/debug_engine/mi3_parsing/record_test.cpp
+    tests/debug_engine/mi3_parsing/record_parser_tests.cpp
+    tests/debug_engine/gdb/variable_objects_test.cpp
+)
+target_link_libraries(unit_tests PRIVATE motiondbg_core GTest::gtest_main)
+target_compile_options(unit_tests PRIVATE ${MOTIONDBG_WARNINGS})
+target_compile_definitions(unit_tests PRIVATE
+    MILINES_PATH="${CMAKE_SOURCE_DIR}/tests/debug_engine/mi3_parsing/milines.txt"
+)
 
-    #include(GoogleTest)
-#gtest_discover_tests(unit_tests)
+include(GoogleTest)
+gtest_discover_tests(unit_tests)

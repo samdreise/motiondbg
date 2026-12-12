@@ -9,10 +9,10 @@
 #include <string_view>
 #include <thread>
 #include <vector>
-
 #include <sys/types.h>
 
 #include "debug_engine/gdb/mi_records.h"
+#include "shared/error.h"
 
 namespace dbg {
 
@@ -31,11 +31,11 @@ public:
     GdbHandler& operator=(const GdbHandler&) = delete;
 
     // Starts gdb and creates a forked process which execlp's gdb
-    bool start(const std::string_view executable);
-    void stop();
+    Result<> start(const std::string_view executable);
+    Result<> stop();
     bool process_active() const;
 
-    bool send_command(const std::string& args, std::optional<size_t> token = std::nullopt); // no token by default
+    Result<> send_command(const std::string& args, std::optional<size_t> token = std::nullopt); // no token by default
 
     // Moves every record the reader thread has collected into out (out is cleared first).
     void drain_records(std::vector<mi::Record>& out);
@@ -52,7 +52,7 @@ public:
 private:
 
     bool wait_for_exit(int timeout_ms);
-    static bool write_all(int fd, const char* buf, size_t buf_bytes);
+    static Result<> write_all(int fd, const char* buf, size_t buf_bytes);
     void reader_loop();
 
 

@@ -19,16 +19,16 @@ template <typename... Args>
 struct TraceFormat {
     template <typename Str>
     consteval TraceFormat(const Str& str, std::source_location location = std::source_location::current())
-        : fmt(str), loc(location) {}
+        : fmt(str), where(location) {}
 
     std::format_string<Args...> fmt;
-    std::source_location loc;
+    std::source_location where;
 };
 
 template <typename... Args>
 inline void trace([[maybe_unused]] TraceFormat<std::type_identity_t<Args>...> fmt, [[maybe_unused]] Args&&... args) {
 #if MDBG_TRACE_ENABLED
-    std::println(stderr, "[{}:{}] {}", fmt.loc.file_name(), fmt.loc.line(), std::format(fmt.fmt, std::forward<Args>(args)...));
+    std::println(stderr, "[{}:{} in {}] {}", fmt.where.file_name(), fmt.where.line(), fmt.where.function_name(), std::format(fmt.fmt, std::forward<Args>(args)...));
 #endif
 }
 
