@@ -3,10 +3,10 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <map>
-#include <optional>
-#include <expected>
+#include <vector>
 
 #include "shared/error.h"
 #include "mi_record_parser.h"
@@ -64,74 +64,86 @@ std::string_view keynum_to_string(Keynum keynum);
 enum class NodeID : uint32_t {};
 constexpr NodeID kNoNode{ UINT32_MAX };
 
+/**
+ * @brief - one gdb variable object (can be either the root or child) - stored in a VNodeTree
+ * container which handles the parent/child logic and additionally VNode ownership to ensure 
+ * growing tree's do not invalidate references to children/parents.
+ *
+ * Constructed from a Value::Tuple we parsed from gdb's response to either the -var-create or 
+ * -var-list-children command (Both commands respectively correspond to whether it is a child or
+ * top level "root" variable we create - though this is handled by the callback functions found
+ * in stack_handler.h)
+ *
+ * VNodeTree::add() sets parent / child_ids
+ */
 struct VNode {
 
-    std::string name;
-    std::optional<std::string> exp;
+    std::string name;                   // gdb's varobj name, ie "var1" or "var1.child" - unique and so used in map lookup
+    std::optional<std::string> exp;     // the expression the user sees, ie "child"
     std::optional<std::string> value;
     std::optional<std::string> type;
 
-    size_t numchild;
+    size_t numchild = 0;
 
-    bool dynamic;
-    bool frozen;
-    bool in_scope;
+    bool dynamic  = false;
+    bool frozen   = false;
+    bool in_scope = true;   // in-scope is only reported on update so initialize to true
+                            // (it should be given we create our tree from in scope locals)
     
-    NodeID parent = kNoNode;
-    std::vector<NodeID> child_ids;
 
-    [[nodiscard]] static std::expected<VNode, Error> from(const mi::Value& v);
+    std::optional<NodeID> parent;
+    std::vector<NodeID> child_ids;      // filled by calling VNodeTree::add() on all corresponding children
+
+    /**
+     * @brief - create a VNode from the response of either -var-create (root VNode) 
+     * or -var-list-children (child VNode)
+     *
+     * Fails if v is not a tuple, has no 'name', or 'value' / 'numchild' can't be read.
+     *
+     * Note that a missing 'value' is not an error as value may be left empty as there are some cases
+     * where it is expected not to have a field, ie:
+     *   - the access specifier pseudo-children (public / private / protected)
+     *   - structs, arrays and unions when listed with --simple-values
+     *
+     * Parent / child_ids are left empty initially, filling out the tree is handled by the 'VNodeTree' class which
+     * (defined below) which acts as the container for any VNode.
+     */
+    [[nodiscard]] static Result<VNode> from(const mi::Value& v);
     void print(size_t indent = 0) const;
 };
 
 
 
+/**
+ * @brief - owns every VNode and keeps the parent <-> child links valid, uses NodeID indexing
+ * to avoid dangling pointers.
+ *
+ * Nodes are stored in a std::vector, hence calling add() may invalidate any reference held of a 
+ * VNode. Pointers from get() / find() are for immediate use only.
+ *
+ * @usage:
+ *
+ *   auto node = tree.get(id);
+ *   if (!node) return add_fail_context(node, "updating '{}'", name);
+ *   (*node)->value = new_value;    // fine - used straight away
+ *   auto child = tree.add(...);    // *node may now be dangling - don't touch it again
+ */
 class VNodeTree {
 public:
-    std::expected<VNode*, Error> find(NodeID id) {
-        const auto i = static_cast<size_t>(id);
-        if (i >= nodes_.size()) return fail(ErrorKind::VNodeLookupFailed, "NodeID {} out of range (size {})", i, nodes_.size());
+    // adds vnode as a root (no parent) or as a child of parent. Fails if the name is taken or parent doesn't exist
+    [[nodiscard]] Result<NodeID> add(VNode vnode, std::optional<NodeID> parent = std::nullopt);
 
-        return &nodes_[i];
-    }
+    [[nodiscard]] Result<VNode*> get(NodeID id); // VNode* may dangle if add() is called.
+    [[nodiscard]] Result<NodeID> find_id(std::string_view name) const;
+    [[nodiscard]] Result<VNode*> find(std::string_view name); // VNode* may dangle if add() is called
+    [[nodiscard]] Result<std::vector<VNode*>> get_children(NodeID id);
 
-    NodeID add(VNode& vnode) {
-        NodeID id{ static_cast<uint32_t>(nodes_.size()) };
-        nodes_.push_back(std::move(vnode));
-        map_.emplace(nodes_[static_cast<size_t>(id)].name, id);
-        return id;
-    }
+    size_t size() const { return nodes_.size(); }
+    void clear() { nodes_.clear(); ids_by_name_.clear(); }
 
-    std::expected<VNode*, Error> find(std::string name) {
-        auto it = map_.find(name);
-        
-        if (it == map_.end()) return fail(ErrorKind::VNodeLookupFailed, "Could not find VNode: {}", name);
-
-        auto& vnode = nodes_[static_cast<size_t>(it->second)];
-
-        return &nodes_[static_cast<size_t>(it->second)];
-    }
-
-
-    std::expected<std::vector<VNode*>, Error> get_children(NodeID id) {
-        auto& parent = nodes_[static_cast<size_t>(id)];
-        std::vector<VNode*> children;
-
-        children.reserve(parent.numchild);
-        for (const auto child_id : parent.child_ids) {
-            auto result = find(child_id);
-            if (!result) return add_fail_context(result, "When finding children of '{}'", parent.name);
-
-            children.push_back(*result);
-        }
-
-        return children;
-    }
-    
-    
 private:
-    std::vector<VNode> nodes_;
-    std::map<std::string, NodeID> map_;
+    std::vector<VNode> nodes_;                                  // index via static_cast<size_t>(NodeID)
+    std::map<std::string, NodeID, std::less<>> ids_by_name_;
 };
 
 }

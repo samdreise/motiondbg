@@ -69,10 +69,15 @@ Result<size_t> string_view_to_size_t(const std::string_view& sv) {
     std::string_view::const_iterator it = sv.begin();
     size_t num = 0;
     while (it != sv.end()) {
-        if (std::isdigit(*it))
-            num = (num * 10) + static_cast<size_t>(*it + '0');
+        if (*it >= '0' && *it <= '9') {
+
+            num = (num * 10) + static_cast<size_t>(*it - '0');
+            it++;
+        }
         else
+        {
             return fail(ErrorKind::ReadBadField, "Non-numeric char '{}' in field: {}", *it, sv);
+        }
     }
     return num;
 }

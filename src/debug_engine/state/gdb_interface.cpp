@@ -1,6 +1,5 @@
 #include "debug_engine/state/gdb_interface.h"
 #include "async_handler.h"
-#include <algorithm>
 #include <iostream>
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "debug_engine/gdb/mi_records.h"

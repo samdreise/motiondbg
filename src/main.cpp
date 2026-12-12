@@ -8,7 +8,7 @@ Result<> foo() {
 
 Result<> bar() {
     auto r = foo();
-    if (!r) return add_fail_context(std::move(r.error()), "Called a function that failed, number: {}", 1);
+    if (!r) return add_fail_context(r,"Called a function that failed, number: {}", 1);
 
     return {}; // success - a Result<> (Result<void>) needs this, falling off the end is undefined behaviour
 }
