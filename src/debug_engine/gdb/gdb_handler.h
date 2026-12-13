@@ -30,7 +30,7 @@ class GdbHandler // Owns the gdb process and the thread that reads its output
 
 public:
 
-    GdbHandler() : logger_("GdbHandler", "gdb_logs.txt") {}
+    GdbHandler() : log_("GdbHandler", "gdb_logs.txt") {}
     ~GdbHandler();
 
     GdbHandler(const GdbHandler&) = delete;
@@ -56,7 +56,7 @@ public:
     bool wait_for_records(std::chrono::steady_clock::time_point deadline);
 
 private:
-    StatusLogger logger_;
+    StatusLogger log_;
 
     bool wait_for_exit(int timeout_ms);
     static Result<> write_all(int fd, const char* buf, size_t buf_bytes);

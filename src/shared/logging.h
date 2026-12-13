@@ -8,23 +8,21 @@
 #include <utility>
 #include "utils/location_format_helper.h"
 
+#ifndef MDBG_LOG_DIR
+#error "MDBG_LOG_DIR is undefined, set with the 'target_compile_definitions' function in CMakeLists.txt"
+#endif
+
 
 class Logger {
 protected:
 
     explicit Logger(std::string_view logger_name, std::string_view filename) {
-
-        #ifndef MDBG_LOG_DIR
-            std::println(stderr, "Needed environment variable 'MDBG_LOG_DIR' is undefined.");
-            return;
-        #endif
-
         std::filesystem::path dir(MDBG_LOG_DIR);
         std::filesystem::create_directories(dir);
 
         path_ = dir / filename;
 
-        file_.open(path_, std::ios::app);
+        file_.open(path_, std::ios::trunc); // overwrite the previous run's log
         
         if (!file_) std::println(stderr, "{} could not open file at {}", logger_name, path_.string());
 

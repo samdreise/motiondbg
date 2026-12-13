@@ -171,7 +171,7 @@ Result<> GdbHandler::start(const std::string_view executable) {
     fd_to_gdb_      = to_gdb[1];
     fd_from_gdb_    = from_gdb[0];
 
-    logger_.log("Child gdb process started successfully, running on pid: {}", pid_);
+    log_.log("Child gdb process started successfully, running on pid: {}", pid_);
 
 
     // gdb is setup ready to write and read, pipe ends have been configured ->
@@ -191,7 +191,7 @@ Result<> GdbHandler::stop() {
 
     auto exit_cmd = send_command("-gdb-exit"); // quit request first w builtin command so gdb can do cleanup
     
-    if (!exit_cmd) logger_.log("Attempt to send quit request to gdb failed, escalating with SIGTERM");
+    if (!exit_cmd) log_.log("Attempt to send quit request to gdb failed, escalating with SIGTERM");
 
     close(fd_to_gdb_); //gdb reads EOF on stdin
     fd_to_gdb_ = -1; //sentinel value
@@ -202,19 +202,19 @@ Result<> GdbHandler::stop() {
     // gdb did not quit by itself (it is stuck in something)
     // SIGINT was consumed(?) internally by gdb so we use TERM instead
     if (!exit_success) {
-        logger_.log("Attempt to indirectly reap child with -gdb-exit failed, reaping child gdb process with SIGTERM");
+        log_.log("Attempt to indirectly reap child with -gdb-exit failed, reaping child gdb process with SIGTERM");
         kill(pid_, SIGTERM);
         exit_success = wait_for_exit(2000);
     }
 
     if (!exit_success) {
-        logger_.log("Attempt to directly reap child with SIGTERM failed, reaping with SIGKILL");
+        log_.log("Attempt to directly reap child with SIGTERM failed, reaping with SIGKILL");
         auto start = std::chrono::steady_clock::now();
         kill(pid_, SIGKILL);
         waitpid(pid_, nullptr, 0);
         auto end = std::chrono::steady_clock::now();
 
-        logger_.log("Child successfully reaped with SIGKILL after {:%S}", end - start);
+        log_.log("Child successfully reaped with SIGKILL after {:%S}", end - start);
     }
 
     if(reader_thread_.joinable()) {
@@ -225,7 +225,7 @@ Result<> GdbHandler::stop() {
     fd_from_gdb_ = -1;
     pid_ = -1;
 
-    logger_.log("Child gdb process reaped successfully, exited with status: {}", exit_status);
+    log_.log("Child gdb process reaped successfully, exited with status: {}", exit_status);
 
     return {}; 
 }
@@ -237,12 +237,12 @@ bool GdbHandler::wait_for_exit(int timeout_ms) {
         pid_t pid = waitpid(pid_, nullptr, WNOHANG); // pid = 0 -> still running <--> ELSE pid = pid_ -> exited
 
         if (pid == pid_) {
-            logger_.log("Gdb exited after {}ms", ms_count);
+            log_.log("Gdb exited after {}ms", ms_count);
             return true; // successfully exited
         }
 
         if (pid == -1 && errno != EINTR) {
-            logger_.log("Gdb exited after {}ms with errno: {}", ms_count, errno);
+            log_.log("Gdb exited after {}ms with errno: {}", ms_count, errno);
             return true;    // something bad happend but we free baby
         }
 
@@ -251,7 +251,7 @@ bool GdbHandler::wait_for_exit(int timeout_ms) {
 
     }
 
-    logger_.log("Gdb did not exit after {}ms, escalating...", timeout_ms);
+    log_.log("Gdb did not exit after {}ms, escalating...", timeout_ms);
 
     return false;
 }
@@ -292,7 +292,7 @@ Result<> GdbHandler::send_command(const std::string& args, std::optional<size_t>
     std::string line = token_str;
     line.append(args);
 
-    logger_.log("Sending command: {}", line.data());
+    log_.log("Sending command: {}", line.data());
 
     line.append(1, '\n'); // MI commands end in a line feed
 
@@ -383,7 +383,7 @@ void GdbHandler::drain_records(std::vector<mi::Record>& out) {
 
     std::scoped_lock<std::mutex> lock(records_mtx_); // protecting against a write from readerloop() while draining
 
-    logger_.log("Draining {} records recieved from child process", records_.size());
+    log_.log("Draining {} records recieved from child process", records_.size());
     out.swap(records_);
 }
 

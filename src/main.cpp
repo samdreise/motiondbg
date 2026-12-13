@@ -39,8 +39,16 @@ void step(dbg::GdbInterface& gdb, int count) {
 
 
 int main() {
-    dbg::GdbHandler gdb;
-    auto r =gdb.start("debug_target/target");
 
+    dbg::GdbInterface gdb;
+
+    auto r = gdb.start("debug_target/target");
+
+    gdb.request_command("-enable-pretty-printing", nullptr);
+    gdb.request_command("-break-insert main", nullptr);
+    gdb.pump_until_idle();
+    gdb.request_command("-exec-run", nullptr);
+    gdb.pump_until_idle();
+    
     return 0;
 }

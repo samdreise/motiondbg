@@ -103,6 +103,7 @@ bool GdbInterface::pump_until_idle(std::chrono::milliseconds timeout) {
         if (idle()) return true; // nothing to do occured before deadline
         if (!gdb_h_.wait_for_records(deadline)) return false; // read attempts took longer than the deadline meaning not all pending_ were handled - gdb gone?
     }
+
 }
 
 void GdbInterface::on_stopped() {
