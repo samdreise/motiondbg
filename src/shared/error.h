@@ -8,6 +8,7 @@
 #include <format>
 #include <vector>
 #include <cassert>
+#include "utils/location_format_helper.h"
 
 /**
  * @file error.h
@@ -107,26 +108,6 @@ template <typename T = void>
 using Result = std::expected<T, Error>;
 
 
-/**
- * @brief - A helper struct which on construction records the file / line / function it was created in,
- * and accepts a format string and it's args of the form ["message, value={}", value]. Only really needed
- * as std::source_location::current() captures callers location, and so this is provided as the default
- * constructor arguement for the source_location parameter of the struct. As a default arguement is
- * not allowed after a parameter pack it is moved into this constructor, and so the helper is passed through
- * as an arguement into both fail and add_fail_context so we get the correct source location and extensible 
- * parameter list for either caller's Args...
- */
-template <typename... Args>
-struct LocationFormatHelper {
-    template <typename Str>
-    consteval LocationFormatHelper(const Str& str, std::source_location location = std::source_location::current())
-        : fmt(str), where(location) {}
-   
-    std::format_string<Args...> fmt;
-    std::source_location where;
-};
-
-
 
 /**
  * @brief - Create an Error at the point of failure, with the callsite location automatically
@@ -143,7 +124,7 @@ struct LocationFormatHelper {
  *   if (it == map.end()) return fail(ErrorKind::VNodeLookupFailed, "Could not find VNode: {}", name);
  */
 template <typename... Args>
-__attribute__((noinline)) std::unexpected<Error> fail(ErrorKind kind, LocationFormatHelper<std::type_identity_t<Args>...> fmt, Args&&... args) {
+__attribute__((noinline)) std::unexpected<Error> fail(ErrorKind kind, LocationFmt<Args...> fmt, Args&&... args) {
     //TODO find out if noinline has any performance benifits (we are waiting 200ms on responses from gdb so no, not at all, but I'm having fun)
     return std::unexpected{ Error{
         .kind = kind,
@@ -172,7 +153,7 @@ __attribute__((noinline)) std::unexpected<Error> fail(ErrorKind kind, LocationFo
  *   if (!child) return add_fail_context(child, "When finding children of '{}'", parent_name);
  */
 template <typename T, typename... Args>
-__attribute__((noinline)) std::unexpected<Error> add_fail_context(Result<T>& result, LocationFormatHelper<std::type_identity_t<Args>...> fmt, Args&&... args) { // add context as we move up call stack so we can see the depth of the failure
+__attribute__((noinline)) std::unexpected<Error> add_fail_context(Result<T>& result, BasicLocationFormatContext<std::type_identity_t<Args>...> fmt, Args&&... args) { // add context as we move up call stack so we can see the depth of the failure
     //TODO find out if noinline has any performance benifits (we are waiting 200ms on responses from gdb so no, not at all, but I'm having fun)
     assert(!result); // must be called on unsuccessful results - cmon now
     Error error = std::move(result.error());
@@ -180,8 +161,6 @@ __attribute__((noinline)) std::unexpected<Error> add_fail_context(Result<T>& res
 
     return std::unexpected{ std::move(error) };
 }
-
-
 
 
 
