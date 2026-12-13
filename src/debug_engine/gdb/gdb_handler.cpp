@@ -9,9 +9,7 @@
 #include <fcntl.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#include <iostream>
 #include "shared/error.h"
-#include "utils/trace.h"
 
 
 // TODO: standardize error handling and logging for whole project
@@ -73,7 +71,8 @@ std::vector<std::string> extract_complete_lines(std::string& pending_text) {
 namespace dbg {
 
 GdbHandler::~GdbHandler() {
-    auto exit_status = stop(); // FIXME - return type ignored
+    auto r = stop();
+    if (!r) error_h_.report(r.error());
 }
 
 Result<> GdbHandler::start(const std::string_view executable) {
@@ -383,7 +382,6 @@ void GdbHandler::drain_records(std::vector<mi::Record>& out) {
 
     std::scoped_lock<std::mutex> lock(records_mtx_); // protecting against a write from readerloop() while draining
 
-    log_.log("Draining {} records recieved from child process", records_.size());
     out.swap(records_);
 }
 

@@ -82,17 +82,17 @@ void VNode::print(size_t indent) const {
 
 
 
-Result<NodeID> VNodeTree::add(VNode vnode, std::optional<NodeID> parent) {
+Result<NodeID> VNodeTree::add(VNode vnode, std::optional<VNode*> parent) {
+    if (nodes_.find(vnode.name) != nodes_.end()) return fail(ErrorKind::VNodeAlreadyExists, "A VNode named '{}' already exists", vnode.name);
 
-    if (ids_by_name_.contains(vnode.name))
-        return fail(ErrorKind::VNodeAlreadyExists, "A VNode named '{}' already exists", vnode.name);
-
-    const NodeID id{ static_cast<uint32_t>(nodes_.size()) }; // The index the VNode is about to be stored at (back of vector)
-
+    
     if (parent) {
-        auto parent_node = get(*parent);
-        if (!parent_node) return add_fail_context(parent_node, "Could not add '{}' as a child", vnode.name);
+        auto& name = (*parent)->name;
+        
+        auto it = nodes_.find(name);
+        if (it == nodes_.end()) return fail(ErrorKind::VNodeLookupFailed, "Could not create vnode '{}', parent '{}' does not exist", vnode.name, name);
 
+        vnode.parent = it->second;
         (*parent_node)->child_ids.push_back(id);
     }
     vnode.parent = parent; // no parent passed in means this is a root/top level variable
@@ -133,9 +133,9 @@ Result<std::vector<VNode*>> VNodeTree::get_children(NodeID id) {
     if (!parent) return add_fail_context(parent, "Parent does not exist");
 
     std::vector<VNode*> children;
-    children.reserve((*parent)->child_ids.size());
+    children.reserve((*parent)->children.size());
 
-    for (const NodeID child_id : (*parent)->child_ids) {
+    for (const NodeID child_id : (*parent)->children) {
         auto child = get(child_id);
         if (!child) return add_fail_context(child, "When finding children of '{}'", (*parent)->name);
 

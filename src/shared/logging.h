@@ -9,7 +9,7 @@
 #include "utils/location_format_helper.h"
 
 #ifndef MDBG_LOG_DIR
-#error "MDBG_LOG_DIR is undefined, set with the 'target_compile_definitions' function in CMakeLists.txt"
+#error "MDBG_LOG_DIR is undefined in CMakeLists.txt"
 #endif
 
 
@@ -27,8 +27,6 @@ protected:
         if (!file_) std::println(stderr, "{} could not open file at {}", logger_name, path_.string());
 
     }
-
-
 
     // get current time
     static std::chrono::zoned_time<std::chrono::seconds> now() {

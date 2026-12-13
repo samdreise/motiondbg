@@ -24,10 +24,12 @@ using ResponseCallback = std::function<Result<void>(const mi::Response&)>;
 
 class GdbInterface {
 public:
+
     struct State {
         VNodeTree locals;
     };
-    GdbInterface() : async_h_(*this) {}
+
+    GdbInterface(ErrorHandler& error_handler_) :  gdb_h_(error_handler_), async_h_(*this), error_h_(error_handler_), log_("GdbInterface", "gdb_interface_logs.txt") {}
 
     Result<> start(const char* executable);
 
@@ -37,7 +39,7 @@ public:
     void add_handler(Handler& handler);
     void remove_handler(Handler& handler);
 
-    void pump();        // nonblocking drain of all gdb responses and triggers matching callback execution
+    size_t pump();        // nonblocking drain of all gdb responses and triggers matching callback execution
     bool idle() const;  // true when nothing is queued to send, there are no awaited respones and the target isn't running
     bool pump_until_idle(std::chrono::milliseconds timeout = std::chrono::milliseconds(3000)); // tests / startup only (outside of program loop)
 
@@ -56,7 +58,6 @@ private:
 
     void send_commands();
     void dispatch(const mi::Response& response); 
-    void dispatch_async(const mi::Response& response);
 
     std::vector<Pending> send_queue_; // dumped on send_commands()
     
@@ -66,7 +67,8 @@ private:
     GdbHandler gdb_h_;
     AsyncHandler async_h_;
     std::vector<Handler*> handlers_;
-    ErrorHandler error_h_;
+    ErrorHandler& error_h_;
+    StatusLogger log_;
 
     size_t next_token_ = 1;
     bool target_running_ = false; // true if ^running, cleared by *stopped - pump_until_idle() waits for stop

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "shared/error_log.h"
 #define GDB_LOGGING
 
 
@@ -16,13 +17,12 @@
 
 #include "debug_engine/gdb/mi_records.h"
 #include "shared/error.h"
+#include "shared/error_log.h"
 #include "shared/logging.h"
 
 
 
 namespace dbg {
-
-static constexpr size_t CMD_SEND_FAIL = 0; // for prog counter
 
 class GdbHandler // Owns the gdb process and the thread that reads its output
 {
@@ -30,7 +30,7 @@ class GdbHandler // Owns the gdb process and the thread that reads its output
 
 public:
 
-    GdbHandler() : log_("GdbHandler", "gdb_logs.txt") {}
+    GdbHandler(ErrorHandler& error_handler_) : error_h_(error_handler_), log_("GdbHandler", "gdb_logs.txt") {}
     ~GdbHandler();
 
     GdbHandler(const GdbHandler&) = delete;
@@ -43,8 +43,7 @@ public:
 
     Result<> send_command(const std::string& args, std::optional<size_t> token = std::nullopt); // no token by default
 
-    // Moves every record the reader thread has collected into out (out is cleared first).
-    void drain_records(std::vector<mi::Record>& out);
+    void drain_records(std::vector<mi::Record>& out); // fill 'out' with all records returned by the handlers read thread
 
     /* #######USE OUTSIDE OF APPLICATION LOOP ONLY########
      * @brief - a blocking version of drain records that waits until records_ is not empty so
@@ -56,6 +55,7 @@ public:
     bool wait_for_records(std::chrono::steady_clock::time_point deadline);
 
 private:
+    ErrorHandler& error_h_;
     StatusLogger log_;
 
     bool wait_for_exit(int timeout_ms);

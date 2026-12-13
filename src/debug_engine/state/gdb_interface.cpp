@@ -5,7 +5,7 @@
 #include "debug_engine/gdb/mi_records.h"
 #include "debug_engine/state/handler.h"
 #include "utils/trace.h"
-#include "shared/logging.h"
+
 
 namespace dbg {
 
@@ -45,7 +45,7 @@ void GdbInterface::send_commands() {
     send_queue_.clear();
 }
 
-void GdbInterface::pump() {
+size_t GdbInterface::pump() {
     send_commands();
 
     gdb_h_.drain_records(inbox_);
@@ -55,9 +55,13 @@ void GdbInterface::pump() {
         dispatch(response);
     }
 
+    size_t drained = inbox_.size();
+
     inbox_.clear();
 
     send_commands(); // send any commands requested by the ResponseCallbacks
+
+    return drained;
 }
 
 void GdbInterface::dispatch(const mi::Response& response) {
@@ -87,10 +91,6 @@ void GdbInterface::dispatch(const mi::Response& response) {
 
 }
 
-void GdbInterface::dispatch_async(const mi::Response &response) {
-    utl::trace("GdbInterface::dispatch_async() >> ok: {}", response.ok());
-    response.print(std::cout);
-}
 
 bool GdbInterface::idle() const {
     return send_queue_.empty() && pending_.empty() && !target_running_; // nothing to do
@@ -98,11 +98,19 @@ bool GdbInterface::idle() const {
 
 bool GdbInterface::pump_until_idle(std::chrono::milliseconds timeout) {
     const auto deadline = Clock::now() + timeout;
+    size_t recieved = 0;
     while (true) {
-        pump();
-        if (idle()) return true; // nothing to do occured before deadline
-        if (!gdb_h_.wait_for_records(deadline)) return false; // read attempts took longer than the deadline meaning not all pending_ were handled - gdb gone?
+        size_t drained = pump();
+        recieved += drained;
+        if (idle()) {
+            log_.log("Recieved {} records from gdb subprocess", recieved);
+            return true; // nothing to do occured before deadline
+        }
+        if (!gdb_h_.wait_for_records(deadline)) {
+            return false; // read attempts took longer than the deadline meaning not all pending_ were handled - gdb gone?
+        }
     }
+
 
 }
 

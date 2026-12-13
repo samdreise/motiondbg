@@ -4,6 +4,7 @@
 #include "debug_engine/gdb/gdb_handler.h"
 #include "debug_engine/gdb/variable_objects.h"
 #include "debug_engine/state/gdb_interface.h"
+#include "shared/error_log.h"
 #include "shared/logging.h"
 
 
@@ -40,7 +41,9 @@ void step(dbg::GdbInterface& gdb, int count) {
 
 int main() {
 
-    dbg::GdbInterface gdb;
+    ErrorHandler error_handler;
+    dbg::GdbInterface gdb(error_handler);
+
 
     auto r = gdb.start("debug_target/target");
 

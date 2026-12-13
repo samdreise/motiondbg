@@ -99,8 +99,8 @@ struct VNode {
                                     // (it should be, given we create our tree from in scope locals)
 
 
-    std::optional<NodeID> parent;
-    std::vector<NodeID> child_ids;      // filled by calling VNodeTree::add() on all corresponding children
+    std::optional<VNode*> parent;
+    std::vector<VNode*> children;      // filled by calling VNodeTree::add() on all corresponding children
 
     /**
      * @brief - create a VNode from the response of either -var-create (root VNode) 
@@ -123,36 +123,19 @@ struct VNode {
 
 
 
-/**
- * @brief - owns every VNode and keeps the parent <-> child links valid via uses NodeID indexing
- * to avoid dangling pointers.
- *
- * Nodes are stored in a std::vector, hence calling add() may invalidate any reference held of a 
- * VNode. Pointers from get() / find() are for immediate use only.
- *
- * @usage:
- *
- *   auto node = tree.get(id);
- *   if (!node) return add_fail_context(node, "updating '{}'", name);
- *   (*node)->value = new_value;    // fine - used straight away
- *   auto child = tree.add(...);    // *node may now be dangling - don't touch it again
- */
 class VNodeTree {
 public:
     // adds vnode as a root (no parent) or as a child of parent. Fails if the name is taken or parent doesn't exist
-    [[nodiscard]] Result<NodeID> add(VNode vnode, std::optional<NodeID> parent = std::nullopt);
+    [[nodiscard]] Result<> add(VNode vnode, std::optional<VNode*> parent = std::nullopt);
 
-    [[nodiscard]] Result<VNode*> get(NodeID id); // VNode* may dangle if add() is called.
-    [[nodiscard]] Result<NodeID> find_id(std::string_view name) const;
+    [[nodiscard]] Result<> find_id(std::string_view name) const;
     [[nodiscard]] Result<VNode*> find(std::string_view name); // VNode* may dangle if add() is called
     [[nodiscard]] Result<std::vector<VNode*>> get_children(NodeID id);
 
     size_t size() const { return nodes_.size(); }
-    void clear() { nodes_.clear(); ids_by_name_.clear(); }
 
 private:
-    std::vector<VNode> nodes_;                                  // index via static_cast<size_t>(NodeID)
-    std::map<std::string, NodeID, std::less<>> ids_by_name_;
+    std::map<std::string, VNode> nodes_;
 };
 
 }
