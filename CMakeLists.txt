@@ -11,15 +11,17 @@ set(MOTIONDBG_WARNINGS
 )
 
 
-
 add_library(motiondbg_core STATIC)
 
 target_sources(motiondbg_core PRIVATE
     #shared
     src/shared/error.h
     src/shared/error_log.h
+    src/shared/logging.h
+    src/shared/logging.cpp
 
     #utils
+    src/utils/location_format_helper.h
     src/utils/string_helpers.h
     src/utils/string_helpers.cpp
     src/utils/trace.h
@@ -48,12 +50,14 @@ target_sources(motiondbg_core PRIVATE
 target_include_directories(motiondbg_core PUBLIC src)
 target_compile_features(motiondbg_core PUBLIC cxx_std_23)
 target_compile_options(motiondbg_core PRIVATE ${MOTIONDBG_WARNINGS})
+target_compile_definitions(motiondbg_core PUBLIC 
+    MDBG_LOG_DIR="${CMAKE_SOURCE_DIR}/logs"
+)
 
 
 add_executable(motiondbg src/main.cpp)
 target_link_libraries(motiondbg PRIVATE motiondbg_core)
 target_compile_options(motiondbg PRIVATE ${MOTIONDBG_WARNINGS})
-
 
 # UNIT TESTING
 

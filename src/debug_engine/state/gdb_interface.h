@@ -66,7 +66,7 @@ private:
     GdbHandler gdb_h_;
     AsyncHandler async_h_;
     std::vector<Handler*> handlers_;
-    utl::ErrorHandler error_h_{ "logs/errors.txt" }; 
+    ErrorHandler error_h_;
 
     size_t next_token_ = 1;
     bool target_running_ = false; // true if ^running, cleared by *stopped - pump_until_idle() waits for stop

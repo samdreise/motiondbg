@@ -1,5 +1,8 @@
 #pragma once
 
+#define GDB_LOGGING
+
+
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -13,6 +16,9 @@
 
 #include "debug_engine/gdb/mi_records.h"
 #include "shared/error.h"
+#include "shared/logging.h"
+
+
 
 namespace dbg {
 
@@ -24,7 +30,7 @@ class GdbHandler // Owns the gdb process and the thread that reads its output
 
 public:
 
-    GdbHandler() = default;
+    GdbHandler() : logger_("GdbHandler", "gdb_logs.txt") {}
     ~GdbHandler();
 
     GdbHandler(const GdbHandler&) = delete;
@@ -50,6 +56,7 @@ public:
     bool wait_for_records(std::chrono::steady_clock::time_point deadline);
 
 private:
+    StatusLogger logger_;
 
     bool wait_for_exit(int timeout_ms);
     static Result<> write_all(int fd, const char* buf, size_t buf_bytes);

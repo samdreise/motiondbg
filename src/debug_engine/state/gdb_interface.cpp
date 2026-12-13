@@ -5,6 +5,7 @@
 #include "debug_engine/gdb/mi_records.h"
 #include "debug_engine/state/handler.h"
 #include "utils/trace.h"
+#include "shared/logging.h"
 
 namespace dbg {
 
