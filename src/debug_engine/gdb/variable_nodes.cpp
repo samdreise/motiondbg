@@ -8,6 +8,19 @@
 
 namespace mdbg {
 
+namespace {
+
+std::string_view scope_to_string(Scope scope) {
+    switch (scope) {
+        case Scope::InScope:    return "true";
+        case Scope::OutOfScope: return "false";
+        case Scope::Invalid:    return "invalid";
+    }
+    return "?";
+}
+
+} // namespace
+
 Result<Scope> scope_from_string(std::string_view sv) {
     if (sv == "true")    return Scope::InScope;
     if (sv == "false")   return Scope::OutOfScope;
@@ -72,6 +85,7 @@ Result<> NodeTree::add_root(const mi::Value& v) {
 
     result->root = true;
     assert(result->parent == nullptr);
+    result->exp = result->name;
 
     std::string name = result->name;
 
@@ -84,8 +98,6 @@ Result<> NodeTree::add_root(const mi::Value& v) {
 Result<> NodeTree::add_child(VNode* parent, const mi::Value& c) {
     // conditions should have all been verified before function call
     assert(parent);
-    assert(parent->root == true);
-    assert(parent->parent == nullptr);
     assert(c.find_string("name"));
 
     std::string_view child_name = *c.find_string("name");
@@ -109,5 +121,33 @@ Result<> NodeTree::add_child(VNode* parent, const mi::Value& c) {
 }
 
 
+void VNode::print(std::ostream& os, size_t indent) const {
+    std::string pad(indent, ' ');
+
+    os << pad << name << "={\n";
+    if (exp)   os << pad << " exp="   << *exp   << '\n';
+    if (value) os << pad << " value=" << *value << '\n';
+    if (type)  os << pad << " type="  << *type  << '\n';
+    os << pad << " numchild=" << numchild << '\n';
+    if (dynamic)  os << pad << " dynamic=1\n";
+    if (frozen)   os << pad << " frozen=1\n";
+    if (has_more) os << pad << " has_more=1\n";
+    os << pad << " in_scope=" << scope_to_string(scope) << '\n';
+
+    if (!children.empty()) {
+        os << pad << " children=[\n";
+        for (const VNode* child : children) child->print(os, indent + 2);
+        os << pad << " ]\n";
+    }
+
+    os << pad << "}\n";
+}
+
+void NodeTree::print(std::ostream& os) const {
+    for (const std::string& name : keys_) {
+        auto it = nodes_.find(name);
+        if (it != nodes_.end()) it->second.print(os);
+    }
+}
 
 } // namespace mdbg

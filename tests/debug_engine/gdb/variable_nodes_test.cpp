@@ -197,6 +197,7 @@ TEST(NodeTree, AddRootAndChildren) {
     EXPECT_TRUE(var1.root);
     EXPECT_EQ(var1.parent, nullptr);
     EXPECT_EQ(var1.name, "var1");
+    EXPECT_EQ(var1.exp, "var1");
     EXPECT_EQ(var1.numchild, 1lu);
     EXPECT_EQ(var1.value, "{...}");
     EXPECT_EQ(var1.type, "point");

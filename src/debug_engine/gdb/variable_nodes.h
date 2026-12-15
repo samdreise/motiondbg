@@ -3,6 +3,7 @@
 
 #include <cassert>
 #include <cstdint>
+#include <iosfwd>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -81,7 +82,10 @@ struct VNode {
      * (defined below) which acts as the container for any VNode.
      */
     [[nodiscard]] static Result<VNode> from(const mi::Value& v);
-    void print(size_t indent = 0) const;
+
+    void print(std::ostream& os, size_t indent = 0) const;
+
+    
 
 
 };
@@ -101,6 +105,10 @@ public:
         return &it->second;
     }
 
+    const std::vector<std::string>& root_names() const { return keys_; }
+
+    void print(std::ostream& os) const;
+
     Result<VNode*> find_root(std::string_view key) {
         auto it = nodes_.find(key);
 
@@ -115,8 +123,8 @@ public:
 
 private:
 
-    std::vector<std::string> keys_; // names of top level local root VNode's
-    NodeMap nodes_;                    // houses all variables in flat storage
+    std::vector<std::string> keys_;     // names of top level local root VNode's
+    NodeMap nodes_;                     // houses all variables in flat storage
 };
 
 }
