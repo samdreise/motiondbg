@@ -41,6 +41,8 @@ public:
     bool pump_until_idle(std::chrono::milliseconds timeout = std::chrono::milliseconds(3000)); // tests / startup only (outside of program loop)
 
     void on_stopped();
+
+    void get_locals();
     
     void callback_count();
 
@@ -64,7 +66,9 @@ private:
 
     GdbHandler gdb_h_;
     AsyncHandler async_h_;
+
     std::vector<Handler*> handlers_;
+
     ErrorHandler& error_h_;
     StatusLogger log_;
 

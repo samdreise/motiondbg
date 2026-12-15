@@ -9,6 +9,7 @@
 
 namespace mdbg {
 
+
 /**
  * @brief - builds and updates the tree of locals (gdb_.state.locals) for the current frame
  *
@@ -31,22 +32,27 @@ namespace mdbg {
  */
 class VarHandler : public Handler {
 public:
-    explicit VarHandler (Interface& gdb) :  Handler("VarHandler", gdb), log_("VarHandler", "var_handler_logs.txt") {}
+    explicit VarHandler (Interface& gdb) :  Handler("VarHandler", gdb), log_("VarHandler", "var_handler_logs.txt") {
+
+    }
 
     void on_stopped() override;
     void get_locals();
 
-    Result<> on_locals_listed(const mi::Response& response);
-    Result<> on_var_created(const mi::Response& response, const std::string& exp);
-    Result<> on_var_update(const mi::Response& response);
-    
-private:
 
+    Result<> on_locals_listed(const mi::Response& response);
+    Result<> on_var_created(const mi::Response& response);
+    Result<> on_var_update(const mi::Response& response);
+    Result<> on_children_listed(const mi::Response& response, VNode* parent);
+
+    void print() { locals().print(std::cout); }
+private:
+    bool flag = true;
     StatusLogger log_;
     NodeTree& locals() { return gdb_.locals; }
 
-    void request_children();
-    void set_var_update_range_limit(const std::string& varobj_name); // call for all dynamic varobj
+    void request_children(VNode* vnode, std::optional<std::string_view> name = std::nullopt);
+    void set_var_update_range_limit(const std::string& name); // call for all dynamic varobj
 
 };
 

@@ -12,17 +12,18 @@ namespace {
 
 constexpr int kMaxChildrenPerList = 100;
 
-bool is_access_specifier(const VNode& child) {
-    return !child.type && child.exp && (*child.exp == "public" || *child.exp == "private" || *child.exp == "protected");
-}
+bool is_access_specifier(const mi::Value& child) {
+    assert(child.is_tuple());
 
+    return !child.find("type") && child.find("exp") && (*child.find_string("exp") == "public" || *child.find_string("exp") == "private" || *child.find_string("exp") == "protected");
+}
 
 // Pretty printed objects may report that they are dynamic 
 // instead of listing an actual value for numchild (may be 0) 
 // so we look for numchild > 0 or dynamic=1 as our signal 
 // for a given VNode having children
-bool list_children(const VNode& vnode) {
-    return vnode.numchild > 0 || vnode.dynamic; 
+bool has_children(const VNode* vnode) {
+    return vnode->numchild > 0 || vnode->dynamic; 
 }
 
 } // namespace
@@ -34,35 +35,40 @@ void VarHandler::get_locals() {
     });
 }
 
-
 void VarHandler::on_stopped() {
-    request_command("-var-update --all-values *", [this](const mi::Response& response) {
-        return on_var_update(response);
-    });
+    if (flag)
+    {
+        get_locals();
+        flag = false;
+    } else {
+
+        request_command("-var-update --all-values *", [this](const mi::Response& response) {
+            return on_var_update(response);
+        });
+    }
+
 }
 
-
-
-void VarHandler::set_var_update_range_limit(const std::string& varobj_name) {
+void VarHandler::set_var_update_range_limit(const std::string& name) {
     // similarly to capping the listed children from idx 0 - 100 -var-update 
     // must also be sent with a max range flag or EVERYTHING WILL BE DESTROYED
     // when we attempt to update 5,000,000,000 children
-    request_command(std::format("-var-set-update-range {} 0 {}", varobj_name, kMaxChildrenPerList));
+    request_command(std::format("-var-set-update-range {} 0 {}", name, kMaxChildrenPerList));
 }
 
 
-Result<> VarHandler::on_locals_listed(const mi::Response& response) {
-    const mi::Value* local_list = response.find("locals");
+Result<> VarHandler::on_locals_listed(const mi::Response& listed_locals) {
+    listed_locals.print(std::cout);
+    const mi::Value* local_list = listed_locals.find("locals");
     if (!local_list || !local_list->is_list())
         return fail(ErrorKind::UnexpectedValueField, "-stack-list-locals reply has no 'locals' list");
 
     for (const mi::Value& local : *local_list->as_list()) {
-        const std::string_view* name = local.as_string();
-        if (!name) return fail(ErrorKind::UnexpectedValueField, "-stack-list-locals entry was not a string");
+        const std::string_view* local_name = local.as_string();
+        if (!local_name) return fail(ErrorKind::UnexpectedValueField, "-stack-list-locals entry was not a string");
 
-        std::string exp{ *name };
-        request_command("-var-create - * " + exp, [this, exp](const mi::Response& response_to_var_create) { 
-            return on_var_created(response_to_var_create, exp);
+        request_command(std::format("-var-create - * {}", *local_name), [this](const mi::Response& response) { 
+            return on_var_created(response);
         });
     }
 
@@ -70,47 +76,89 @@ Result<> VarHandler::on_locals_listed(const mi::Response& response) {
     return {};
 }
 
-Result<> VarHandler::on_var_created(const mi::Response& response, const std::string& exp) {
+Result<> VarHandler::on_var_created(const mi::Response& response) {
+    response.print(std::cout);
     auto vnode = VNode::from(response.get());
-    if (!vnode) return add_fail_context(vnode, "Creating local '{}'", exp);
 
-    vnode->exp = exp; // -var-create does not return field "exp" so directly assign from the string of listed locals
+    auto result = locals().add_root(response.get());
 
-    //const bool list_children = should_list_children(*vnode);
-    //const bool dynamic = vnode->dynamic;
-    //const std::string varobj_name = vnode->name;
+    if (!result) return add_fail_context(result, "Unable to add root VNode to locals");
 
-    //if (!id) return add_fail_context(id, "Adding local '{}' to the tree", exp);
+    auto local = locals().find(*response.get().find_string("name"));
 
-    //if (dynamic) set_var_update_range_limit(varobj_name);
-    //if (list_children) request_children(*id, varobj_name);
+    if (!local) return fail(ErrorKind::VNodeLookupFailed, "Error adding root VNode to local's NodeTree");
+
+
+    
+    const std::string& name = (*local)->name;
+    if ((*local)->dynamic) set_var_update_range_limit(name);
+
+    if (has_children(*local)) request_children(*local);
+
     return {};
 }
 
+void VarHandler::request_children(VNode* vnode, std::optional<std::string_view> name) {
+    std::string_view parent_name;
 
-//Result<> VarHandler::on_children_listed(const mi::Response& response, NodeID parent) {
-//    const mi::Value* children = response.find("children");
-//    if (!children) return {};
-//    if (!children->is_list()) return fail(ErrorKind::UnexpectedValueField, "-var-list-children 'children' was not a list");
-//
-//    for (const mi::Value& child_tuple : *children->as_list()) {
-//        auto child = VNode::from(child_tuple);
-//        if (!child) return add_fail_context(child, "Reading a child of NodeID {}", static_cast<uint32_t>(parent));
-//
-//        if (is_access_specifier(*child)) {
-//            // skips over the public / private / protected level so we can attach straight to parent
-//            //request_children(parent, child->name);
-//            continue;
-//        }
-//
-//        //const bool list_children = should_list_children(*child);
-//        //const bool dynamic = child->dynamic;
-//        //const std::string varobj_name = child->name;
-//
-//    }
-//
-//    return {};
-//}
+    if (name) {
+        parent_name = (*name);
+    } else {
+        parent_name = vnode->name;
+    }
+
+    if (vnode->dynamic) {
+
+        request_command(
+            std::format("-var-list-children --simple-values {} 0 {}", parent_name, kMaxChildrenPerList),
+            [this, vnode](const mi::Response& response){
+                return on_children_listed(response, vnode);
+            });
+
+    } else {
+
+        request_command(
+            std::format("-var-list-children --simple-values {}", parent_name),
+            [this, vnode](const mi::Response& response){
+                return on_children_listed(response, vnode);
+            });
+
+    }
+};
+
+Result<> VarHandler::on_children_listed(const mi::Response& response, VNode* parent) { 
+    response.print(std::cout);
+    const mi::Value* children = response.find("children");
+    if (!children) return {};
+    if (!children->is_list()) return fail(ErrorKind::UnexpectedValueField, "-var-list-children 'children' was not a list: {}", response.get_line());
+
+    for (const auto& child : *children->as_list()) {
+
+        auto name = child.find_string("name");
+
+        if (is_access_specifier(child)) {
+
+            if (!name) return fail(ErrorKind::UnexpectedValueField, "Field 'name' was missing from 'child' in response: {}", response.get_line());
+
+            request_children(parent, name);
+            continue;
+        }
+
+        
+        auto result = locals().add_child(parent, child);
+        if (!result) return std::unexpected{result.error()};
+        
+        auto vnode = locals().find(*name);
+        if (!vnode) return fail(ErrorKind::VNodeLookupFailed, "Error adding child VNode to parent: {}", parent->name);
+
+
+        if (has_children(*vnode)) request_children(*vnode);
+        
+    }
+
+    
+    return {};
+}
 
 
 Result<> VarHandler::on_var_update(const mi::Response& response) {

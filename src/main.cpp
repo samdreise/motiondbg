@@ -6,6 +6,7 @@
 #include "debug_engine/state/gdb_interface.h"
 #include "shared/error_log.h"
 #include "shared/logging.h"
+#include "debug_engine/state/var_handler.h"
 
 
 
@@ -14,7 +15,7 @@ int main() {
 
     ErrorHandler error_handler;
     mdbg::Interface gdb(error_handler);
-
+    mdbg::VarHandler varhandler(gdb);
 
     auto r = gdb.start("debug_target/target");
 
@@ -22,7 +23,18 @@ int main() {
     gdb.request_command("-break-insert main", nullptr);
     gdb.pump_until_idle();
     gdb.request_command("-exec-run", nullptr);
+    gdb.request_command("-exec-next", nullptr);
+    gdb.request_command("-exec-next", nullptr);
+    gdb.request_command("-exec-next", nullptr);
+    gdb.request_command("-exec-next", nullptr);
+    gdb.request_command("-exec-next", nullptr);
     gdb.pump_until_idle();
+    varhandler.get_locals();
+    gdb.pump_until_idle();
+    gdb.callback_count();
+
+    varhandler.print();
+
     
     return 0;
 }
