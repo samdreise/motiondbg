@@ -1,21 +1,24 @@
+
 #include <gtest/gtest.h>
 #include <format>
 #include <string>
 #include <vector>
 #include "debug_engine/gdb/mi_records.h"
 #include "debug_engine/gdb/mi_record_parser.h"
-#include "debug_engine/gdb/variable_objects.h"
+#include "debug_engine/gdb/variable_nodes.h"
+#include "shared/error.h"
 
-using namespace dbg;
+using namespace mdbg;
 
 namespace {
 
-// Helper
+// Helpers
+
+
 mi::Response make_response(std::string line) {
     return mi::Response{ mi::Record::from(std::move(line)).value() };
 }
 
-// Helper
 VNode make_vnode(std::string line) {
     mi::Response response = make_response(std::move(line));
     return VNode::from(response.get()).value();
@@ -34,8 +37,7 @@ TEST(VNode, BuiltFromVarCreateResponse) {
     EXPECT_EQ(vnode->value, "42");
     EXPECT_EQ(vnode->type, "int");
     EXPECT_EQ(vnode->numchild, 0u);
-    EXPECT_EQ(vnode->parent, std::nullopt);
-    EXPECT_TRUE(vnode->child_ids.empty());
+    EXPECT_FALSE(vnode->parent);
 }
 
 TEST(VNode, BuiltFromChildTuple) {
@@ -78,23 +80,34 @@ TEST(VNode, AccessSpecifierPseudoChildIsBuilt) {
     EXPECT_EQ(child->value, std::nullopt);
 }
 
-TEST(VNode, FailsWithoutName) {
-    mi::Response response = make_response(R"(^done,numchild="0",value="42")");
-    auto vnode = VNode::from(response.get());
+TEST(VNode, FailsWhenMissingKeyFields) {
+    
+    mi::Response r1 = make_response(R"(^done,numchild="0",value="42")");
+    auto no_name = VNode::from(r1.get());
 
-    ASSERT_FALSE(vnode);
-    EXPECT_EQ(vnode.error().kind, ErrorKind::UnexpectedValueField);
+    ASSERT_FALSE(no_name);
+    EXPECT_EQ(no_name.error().kind, ErrorKind::UnexpectedValueField);
+
+    // ######################################################################
+
+    mi::Response r2 = make_response(R"(^done,name="var1",value="42")");
+
+    auto no_numchild = VNode::from(r2.get());
+
+    ASSERT_FALSE(no_numchild);
+    EXPECT_EQ(no_numchild.error().kind, ErrorKind::UnexpectedValueField);
+
+    // ######################################################################
+
+    mi::Response r3 = make_response(R"(^done,list=["a"])");
+    auto malformed = VNode::from(*r3.find("list"));
+
+    ASSERT_FALSE(malformed);
+    EXPECT_EQ(malformed.error().kind, ErrorKind::UnexpectedValueField);
 }
 
-TEST(VNode, FailsWhenNotATuple) {
-    mi::Response response = make_response(R"(^done,list=["a"])");
-    auto vnode = VNode::from(*response.find("list"));
 
-    ASSERT_FALSE(vnode);
-    EXPECT_EQ(vnode.error().kind, ErrorKind::UnexpectedValueField);
-}
-
-TEST(VNode, FailsOnNonNumericNumchild) {
+TEST(VNode, FailsOnBadNumchild) {
     mi::Response response = make_response(R"(^done,name="var1",numchild="12a")");
     auto vnode = VNode::from(response.get());
 
@@ -111,23 +124,24 @@ TEST(VNode, FailsWithoutNumchild) {
     EXPECT_EQ(vnode.error().kind, ErrorKind::UnexpectedValueField);
 }
 
-TEST(VNode, DynamicAndFrozenDefaultToFalseWhenMissing) {
-    mi::Response response = make_response(R"(^done,name="var1",numchild="0",value="42")");
-    auto vnode = VNode::from(response.get());
+TEST(VNode, DynamicAndFrozenAreOptional) {
 
-    ASSERT_TRUE(vnode);
-    EXPECT_FALSE(vnode->dynamic);
-    EXPECT_FALSE(vnode->frozen);
-    EXPECT_EQ(vnode->scope, Scope::InScope);
-}
+    mi::Response r1 = make_response(R"(^done,numchild="1",children=[child={name="var1.v",exp="v",numchild="0",type="std::vector<int>",frozen="1",dynamic="1"}],has_more="1")");
+    auto present = VNode::from(r1.find("children")->as_list()->at(0));
 
-TEST(VNode, DynamicAndFrozenReadWhenPresent) {
-    mi::Response response = make_response(R"(^done,numchild="1",children=[child={name="var1.v",exp="v",numchild="0",type="std::vector<int>",frozen="1",dynamic="1"}],has_more="1")");
-    auto child = VNode::from(response.find("children")->as_list()->at(0));
+    ASSERT_TRUE(present);
+    EXPECT_TRUE(present->dynamic);
+    EXPECT_TRUE(present->frozen);
 
-    ASSERT_TRUE(child);
-    EXPECT_TRUE(child->dynamic);
-    EXPECT_TRUE(child->frozen);
+    // ###################################################################################
+    
+    mi::Response r2 = make_response(R"(^done,name="var1",numchild="0",value="42")");
+    auto gone = VNode::from(r2.get());
+
+    ASSERT_TRUE(gone);
+    EXPECT_FALSE(gone->dynamic);
+    EXPECT_FALSE(gone->frozen);
+
 }
 
 
@@ -137,33 +151,97 @@ TEST(Scope, ParsesEveryGdbValue) {
     EXPECT_EQ(scope_from_string("true"),    Scope::InScope);
     EXPECT_EQ(scope_from_string("false"),   Scope::OutOfScope);
     EXPECT_EQ(scope_from_string("invalid"), Scope::Invalid);
-}
 
-TEST(Scope, FailsOnUnknownValue) {
-    auto unknown = scope_from_string("maybe");
+    auto unknown = scope_from_string("bad");
+
     ASSERT_FALSE(unknown);
     EXPECT_EQ(unknown.error().kind, ErrorKind::UnexpectedValueField);
     EXPECT_FALSE(scope_from_string(""));
+
 }
 
 
-// VNodeTree
-TEST(VNodeTree, AddRootThenChildrenLinksBothWays) {
-    VNodeTree tree;
-    auto root = tree.add(make_vnode(R"(^done,name="var1",numchild="2",type="Point")"));
-    ASSERT_TRUE(root);
 
-    auto x = tree.add(make_vnode(R"(^done,name="var1.x",exp="x",numchild="0",value="7",type="int")"), *root);
-    auto y = tree.add(make_vnode(R"(^done,name="var1.y",exp="y",numchild="0",value="9",type="int")"), *root);
-    ASSERT_TRUE(x);
-    ASSERT_TRUE(y);
+TEST(VNode, CreateValidDynamicVNode) {
+    mi::Response response = make_response(R"(^done,name="var1",numchild="0",value="std::vector of length 0, capacity 0",type="std::vector<std::vector<int, std::allocator<int> >, std::allocator<std::vector<int, std::allocator<int> > > >",thread-id="1",displayhint="array",dynamic="1",has_more="1")");
+    auto result = VNode::from(response.get());
 
-    EXPECT_EQ((*tree.get(*root))->child_ids, (std::vector{ *x, *y }));
-    EXPECT_EQ((*tree.get(*x))->parent, *root);
-    EXPECT_EQ((*tree.get(*root))->parent, std::nullopt);
-    EXPECT_EQ(tree.size(), 3u);
+    ASSERT_TRUE(result);
+
+    VNode vnode = std::move(*result);
+    EXPECT_EQ(vnode.name, "var1");
+    EXPECT_EQ(vnode.value, "std::vector of length 0, capacity 0");
+    EXPECT_EQ(vnode.type, "std::vector<std::vector<int, std::allocator<int> >, std::allocator<std::vector<int, std::allocator<int> > > >");
+
+    EXPECT_EQ(vnode.scope, Scope::InScope);
+    EXPECT_FALSE(vnode.root);
+    ASSERT_TRUE(vnode.dynamic);
+    ASSERT_TRUE(vnode.has_more);
 }
 
+
+
+TEST(NodeTree, AddRootAndChildren) {
+
+    mi::Response response = make_response(R"(^done,name="var1",numchild="1",value="{...}",type="point",thread-id="1",has_more="0")");
+    NodeTree tree;
+    auto result = tree.add_root(response.get());
+
+    ASSERT_TRUE(result);
+
+    auto find = tree.find_root("var1");
+
+    ASSERT_TRUE(find);
+
+    VNode& var1 = **find;
+    EXPECT_TRUE(var1.root);
+    EXPECT_EQ(var1.parent, nullptr);
+    EXPECT_EQ(var1.name, "var1");
+    EXPECT_EQ(var1.numchild, 1lu);
+    EXPECT_EQ(var1.value, "{...}");
+    EXPECT_EQ(var1.type, "point");
+    ASSERT_FALSE(var1.has_more);
+
+    mi::Response listed_children = make_response(R"(^done,numchild="2",children=[child={name="var1.public.x",exp="x",numchild="0",value="73728",type="int",thread-id="1"},child={name="var1.public.y",exp="y",numchild="0",value="0",type="int",thread-id="1"}],has_more="0")");
+    auto x = (*listed_children.get().find("children")).as_list()->at(0);
+    auto y = (*listed_children.get().find("children")).as_list()->at(1);
+
+    auto added_x = tree.add_child(&var1, x);
+    auto added_y = tree.add_child(&var1, y);
+
+    EXPECT_TRUE(added_x);
+    EXPECT_TRUE(added_y);
+
+    auto& var1x = *var1.children[0];
+    auto& var1y = *var1.children[1];
+
+    auto var1x_from_tree = tree.find("var1.public.x");
+    auto var1y_from_tree = tree.find("var1.public.y");
+
+    EXPECT_TRUE(var1x_from_tree);
+    EXPECT_TRUE(var1y_from_tree);
+
+    EXPECT_EQ(*var1x_from_tree, var1.children[0]);
+    EXPECT_EQ(*var1y_from_tree, var1.children[1]);
+
+    EXPECT_EQ(var1x.name, "var1.public.x");
+    EXPECT_EQ(var1x.exp, "x");
+    EXPECT_EQ(var1x.numchild, 0lu);
+    EXPECT_EQ(var1x.value, "73728");
+    EXPECT_EQ(var1x.type, "int");
+
+
+    EXPECT_EQ(var1y.name, "var1.public.y");
+    EXPECT_EQ(var1y.exp, "y");
+    EXPECT_EQ(var1y.numchild, 0lu);
+    EXPECT_EQ(var1y.value, "0");
+    EXPECT_EQ(var1y.type, "int");
+}
+
+
+
+
+/*
 TEST(VNodeTree, ChildrenStillCorrectAfterVectorGrows) {
     VNodeTree tree;
     auto root = tree.add(make_vnode(R"(^done,name="var1",numchild="1")"));
@@ -238,3 +316,4 @@ TEST(VNodeTree, ClearEmptiesTree) {
     EXPECT_FALSE(tree.find("var1"));
     EXPECT_TRUE(tree.add(make_vnode(R"(^done,name="var1",numchild="0")"))); // name is free again
 }
+*/

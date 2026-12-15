@@ -1,0 +1,113 @@
+#include "debug_engine/gdb/variable_nodes.h"
+#include <cstddef>
+#include <cassert>
+#include <iostream>
+#include "shared/error.h"
+#include "utils/trace.h"
+#include "utils/string_helpers.h"
+
+namespace mdbg {
+
+Result<Scope> scope_from_string(std::string_view sv) {
+    if (sv == "true")    return Scope::InScope;
+    if (sv == "false")   return Scope::OutOfScope;
+    if (sv == "invalid") return Scope::Invalid;
+
+    return fail(ErrorKind::UnexpectedValueField, "Unknown in_scope value: '{}'", sv);
+}
+
+Result<VNode> VNode::from(const mi::Value& v) {
+    if (!v.is_tuple()) {
+        return fail(ErrorKind::UnexpectedValueField, "VNode must be created from a mi::Value of mi::Value::Tuple type");
+    }
+
+    VNode vnode;
+
+    auto name = v.find_string("name");
+    if (!name || name->empty())
+        return fail(ErrorKind::UnexpectedValueField, "VNode must be created from a mi::Value containing a non empty field 'name'");
+
+    vnode.name = *name;
+
+    if (auto escaped_value = v.find_string("value")) {
+        auto unescaped = utl::create_unescaped_string(*escaped_value);
+        if (!unescaped) return add_fail_context(unescaped, "Could not unescape value of VNode '{}'", vnode.name);
+        vnode.value = std::move(*unescaped);
+    }
+
+    auto numchild_text = v.find_string("numchild"); // always sent by -var-create and -var-list-children
+    if (!numchild_text)
+        return fail(ErrorKind::UnexpectedValueField, "VNode '{}' has no 'numchild' field", vnode.name);
+
+    auto numchild = utl::string_view_to_size_t(*numchild_text);
+    if (!numchild) return add_fail_context(numchild, "Could not read numchild of VNode '{}'", vnode.name);
+    vnode.numchild = *numchild;
+
+    vnode.exp  = v.find_string("exp");
+    vnode.type = v.find_string("type");
+
+    if (auto dynamic = v.find_string("dynamic")) {
+        vnode.dynamic = (*dynamic == "1");
+    }
+
+    if (auto frozen = v.find_string("frozen")) {
+        vnode.frozen = (*frozen == "1");
+    }
+
+    if (auto has_more = v.find_string("has_more")) {
+        vnode.has_more = (*has_more == "1");
+    }
+
+
+    return vnode;
+}
+
+Result<> NodeTree::add_root(const mi::Value& v) {
+    auto result = VNode::from(v);
+
+    if (!result) return add_fail_context(result, "Local could not be created");
+
+    auto it = nodes_.find(result->name);
+    if (it != nodes_.end()) return fail(ErrorKind::VNodeAlreadyExists, "Attempted to add duplicate root VNode '{}' to locals", result->name);
+
+    result->root = true;
+    assert(result->parent == nullptr);
+
+    std::string name = result->name;
+
+    keys_.emplace_back(name);
+    nodes_.emplace(std::move(name), std::move(*result));
+
+    return {};
+}
+
+Result<> NodeTree::add_child(VNode* parent, const mi::Value& c) {
+    // conditions should have all been verified before function call
+    assert(parent);
+    assert(parent->root == true);
+    assert(parent->parent == nullptr);
+    assert(c.find_string("name"));
+
+    std::string_view child_name = *c.find_string("name");
+
+    auto result = VNode::from(c);
+    if (!result) return add_fail_context(result, "Could not add child '{}' to parent '{}'", child_name, parent->name);
+   
+    auto it = nodes_.find(result->name);
+    if (it != nodes_.end()) return fail(ErrorKind::VNodeAlreadyExists, "Attempted to add duplicate VNode '{}' as a child of '{}'", result->name, parent->name);
+    
+    result->parent = parent; // assign parent to the child after ensuring we haven't accidently duplicated
+    result->root = false;
+
+    nodes_.emplace( std::string{ child_name }, std::move( *result ) ); // move child into the nodes_ map
+
+    it = nodes_.find(child_name); // take a reference after emplacing so parent doesn't have a dangling child pointer
+
+    parent->children.push_back(&it->second); // add child's pointer to parent
+
+    return {};
+}
+
+
+
+} // namespace mdbg

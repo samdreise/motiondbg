@@ -2,7 +2,7 @@
 #include "utils/string_helpers.h"
 
 
-// "Result<> dbg::GdbHandler::send_command(const std::string&, int)" -> "send_command"
+// "Result<> mdbg::GdbHandler::send_command(const std::string&, int)" -> "send_command"
 std::string_view StatusLogger::extract_function_name(std::string_view sv) {
     sv = sv.substr(0, sv.find('(')); // drop the parameter list, as it can contain ':' and ' ' too
 

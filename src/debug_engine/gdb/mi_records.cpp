@@ -1,7 +1,7 @@
 #include "debug_engine/gdb/mi_records.h"
 #include "shared/error.h"
 
-namespace dbg::mi {
+namespace mdbg::mi {
 
 Result<Record> Record::from(std::string miline) {
     if (miline.empty()) return fail(ErrorKind::BadMiLine, "Attempted to convert empty miline to record");
@@ -49,4 +49,4 @@ Result<Record> Record::from(std::string miline) {
     return record; 
 }
 
-} // namespace dbg::mi
+} // namespace mdbg::mi

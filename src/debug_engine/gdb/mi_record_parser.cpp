@@ -7,7 +7,7 @@
 #include "debug_engine/gdb/mi_records.h"
 #include "utils/string_helpers.h"
 
-namespace dbg::mi {
+namespace mdbg::mi {
 
 namespace {
 
@@ -277,4 +277,4 @@ void Response::print(std::ostream& os) const {
 
 
 
-} // namespace dbg::mi
+} // namespace mdbg::mi

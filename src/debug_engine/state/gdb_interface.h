@@ -9,12 +9,12 @@
 
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "debug_engine/gdb/gdb_handler.h"
-#include "debug_engine/gdb/variable_objects.h" // vnode
+#include "debug_engine/gdb/variable_nodes.h" // vnode
 #include "debug_engine/state/async_handler.h"
 #include "shared/error.h"
 #include "shared/error_log.h"
 
-namespace dbg {
+namespace mdbg {
 
 class Handler;
 
@@ -22,14 +22,11 @@ using ResponseCallback = std::function<Result<void>(const mi::Response&)>;
 
 
 
-class GdbInterface {
+class Interface {
 public:
 
-    struct State {
-        VNodeTree locals;
-    };
 
-    GdbInterface(ErrorHandler& error_handler_) :  gdb_h_(error_handler_), async_h_(*this), error_h_(error_handler_), log_("GdbInterface", "gdb_interface_logs.txt") {}
+    Interface(ErrorHandler& error_handler_) :  gdb_h_(error_handler_), async_h_(*this), error_h_(error_handler_), log_("Interface", "gdb_interface_logs.txt") {}
 
     Result<> start(const char* executable);
 
@@ -45,9 +42,10 @@ public:
 
     void on_stopped();
     
-    State state;
-
     void callback_count();
+
+
+    NodeTree locals;
     
 private:
 
@@ -75,4 +73,4 @@ private:
 
 };
 
-} // namespace dbg
+} // namespace mdbg

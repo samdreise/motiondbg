@@ -3,8 +3,8 @@
 #include <vector>
 #include "debug_engine/gdb/mi_records.h"
 
-using dbg::mi::Record;
-using dbg::mi::RecordType;
+using mdbg::mi::Record;
+using mdbg::mi::RecordType;
 
 namespace {
 

@@ -3,7 +3,7 @@
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "test_mi_line_sender.h"
 
-using namespace dbg;
+using namespace mdbg;
 
 namespace {
 

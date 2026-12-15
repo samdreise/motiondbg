@@ -22,7 +22,7 @@
 
 
 
-namespace dbg {
+namespace mdbg {
 
 class GdbHandler // Owns the gdb process and the thread that reads its output
 {
@@ -76,4 +76,4 @@ private:
 
 };
 
-} // namespace dbg
+} // namespace mdbg

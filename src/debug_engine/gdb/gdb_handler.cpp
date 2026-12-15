@@ -68,7 +68,7 @@ std::vector<std::string> extract_complete_lines(std::string& pending_text) {
 } // namespace
 
 
-namespace dbg {
+namespace mdbg {
 
 GdbHandler::~GdbHandler() {
     auto r = stop();
@@ -391,4 +391,4 @@ bool GdbHandler::wait_for_records(std::chrono::steady_clock::time_point deadline
     return !records_.empty();
 }
 
-} // namespace dbg
+} // namespace mdbg

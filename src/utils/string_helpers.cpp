@@ -14,7 +14,7 @@ namespace utl {
 
 Result<std::string> create_unescaped_string(std::string_view sv) {
     std::string buf;
-    buf.reserve(sv.size()); // unescaped output is never longer than the input, so this is the only allocation
+    buf.reserve(sv.size());
 
     while (!sv.empty()) {
         size_t escape_pos = sv.find('\\');

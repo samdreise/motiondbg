@@ -3,14 +3,14 @@
 #include "gdb_interface.h"
 #include "utils/trace.h"
 
-namespace dbg {
+namespace mdbg {
 
 void AsyncHandler::dispatch(const mi::Response& response) {
     log_.log("{}", response.get_line());
 }
 
 void AsyncHandler::on_stopped(const mi::Response& response) {
-    gdb_.on_stopped();
+    interface_.on_stopped();
 }
 
 void AsyncHandler::log_unexpected(const mi::Response& response) {

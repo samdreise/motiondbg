@@ -7,31 +7,31 @@
 #include "utils/trace.h"
 
 
-namespace dbg {
+namespace mdbg {
 
 using Clock = std::chrono::steady_clock;
 
-Result<> GdbInterface::start(const char* executable) {
+Result<> Interface::start(const char* executable) {
     return gdb_h_.start(executable); //TODO - should catch failure here and log it
 }
 
 
-void GdbInterface::request_command(std::string command, ResponseCallback callback) {
+void Interface::request_command(std::string command, ResponseCallback callback) {
     const size_t token = next_token_++; // before increment
     pending_.emplace(token, std::move(callback));
 
     send_queue_.emplace_back(Pending{ .command = std::move(command), .token = token});
 }
 
-void GdbInterface::add_handler(Handler& handler) {
+void Interface::add_handler(Handler& handler) {
     handlers_.push_back(&handler);
 }
 
-void GdbInterface::remove_handler(Handler &handler) {
+void Interface::remove_handler(Handler &handler) {
     std::erase(handlers_, &handler);
 }
 
-void GdbInterface::send_commands() {
+void Interface::send_commands() {
     for (const Pending& p : send_queue_) {
 
         auto sent = gdb_h_.send_command(p.command, p.token);
@@ -45,7 +45,7 @@ void GdbInterface::send_commands() {
     send_queue_.clear();
 }
 
-size_t GdbInterface::pump() {
+size_t Interface::pump() {
     send_commands();
 
     gdb_h_.drain_records(inbox_);
@@ -64,7 +64,7 @@ size_t GdbInterface::pump() {
     return drained;
 }
 
-void GdbInterface::dispatch(const mi::Response& response) {
+void Interface::dispatch(const mi::Response& response) {
     if (response.status() == mi::Status::Null) return;
 
     if (response.type() == mi::RecordType::Result) {
@@ -92,11 +92,11 @@ void GdbInterface::dispatch(const mi::Response& response) {
 }
 
 
-bool GdbInterface::idle() const {
+bool Interface::idle() const {
     return send_queue_.empty() && pending_.empty() && !target_running_; // nothing to do
 }
 
-bool GdbInterface::pump_until_idle(std::chrono::milliseconds timeout) {
+bool Interface::pump_until_idle(std::chrono::milliseconds timeout) {
     const auto deadline = Clock::now() + timeout;
     size_t recieved = 0;
     while (true) {
@@ -114,14 +114,14 @@ bool GdbInterface::pump_until_idle(std::chrono::milliseconds timeout) {
 
 }
 
-void GdbInterface::on_stopped() {
+void Interface::on_stopped() {
     target_running_ = false;
     for (const auto& handler : handlers_) {
         handler->on_stopped();
     }
 }
 
-void GdbInterface::callback_count() {
-    utl::trace("GdbInterface::callback_count() >> current: {}", pending_.size());
+void Interface::callback_count() {
+    utl::trace("Interface::callback_count() >> current: {}", pending_.size());
 }
-} // namespace dbg
+} // namespace mdbg

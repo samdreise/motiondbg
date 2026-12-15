@@ -2,12 +2,12 @@
 
 #include <string>
 #include "debug_engine/gdb/mi_record_parser.h"
-#include "debug_engine/gdb/variable_objects.h"
+#include "debug_engine/gdb/variable_nodes.h"
 #include "handler.h"
 #include "shared/error.h"
 
 
-namespace dbg {
+namespace mdbg {
 
 /**
  * @brief - builds and updates the tree of locals (gdb_.state.locals) for the current frame
@@ -29,24 +29,30 @@ namespace dbg {
  *
  * Callbacks capture NodeIDs, never VNode& / VNode* - the tree can grow (and move its nodes) before a reply arrives.
  */
-class StackHandler : public Handler {
+class VarHandler : public Handler {
 public:
-    explicit StackHandler (GdbInterface& gdb) : Handler("StackHandler", gdb) {}
+    explicit VarHandler (Interface& gdb) :  Handler("VarHandler", gdb), log_("VarHandler", "var_handler_logs.txt") {}
 
     void on_stopped() override;
     void get_locals();
 
-private:
-    VNodeTree& tree() { return gdb_.state.locals; }
-
-    void request_children(NodeID parent, const std::string& varobj_name);
-    void set_var_update_range_limit(const std::string& varobj_name); // call for all dynamic varobj
-
     Result<> on_locals_listed(const mi::Response& response);
     Result<> on_var_created(const mi::Response& response, const std::string& exp);
-    Result<> on_children_listed(const mi::Response& response, NodeID parent);
     Result<> on_var_update(const mi::Response& response);
+    
+private:
+
+    StatusLogger log_;
+    NodeTree& locals() { return gdb_.locals; }
+
+    void request_children();
+    void set_var_update_range_limit(const std::string& varobj_name); // call for all dynamic varobj
+
 };
 
 
-} // namespace dbg
+
+} // namespace mdbg
+
+
+

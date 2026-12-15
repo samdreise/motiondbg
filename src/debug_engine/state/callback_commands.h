@@ -7,9 +7,9 @@
 
 #include "debug_engine/gdb/mi_record_parser.h"
 
-namespace dbg {
+namespace mdbg {
 
 using Callback = std::function<void(const mi::Response& response)>;
 
 
-} // namespace dbg
+} // namespace mdbg

@@ -4,7 +4,7 @@
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "debug_engine/state/gdb_interface.h"
 
-namespace dbg {
+namespace mdbg {
 
 class Handler {
 public:
@@ -33,9 +33,9 @@ public:
     const std::string type;
 
 protected:
-    explicit Handler(const char* handler_type, GdbInterface& gdb);
+    explicit Handler(const char* handler_type, Interface& gdb);
 
-    GdbInterface& gdb_;
+    Interface& gdb_;
 };
 
-} // namespace dbg::
+} // namespace mdbg::

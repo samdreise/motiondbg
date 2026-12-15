@@ -7,7 +7,7 @@
 #include "shared/error.h"
 
 
-namespace dbg::mi {
+namespace mdbg::mi {
 
 enum class RecordType : uint_fast8_t {
 
@@ -50,4 +50,4 @@ struct Record {
 };
 
 
-} // namespace dbg::mi
+} // namespace mdbg::mi

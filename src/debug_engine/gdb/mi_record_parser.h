@@ -9,7 +9,7 @@
 #include <string_view>
 #include "debug_engine/gdb/mi_records.h"
 
-namespace dbg::mi {
+namespace mdbg::mi {
 
 struct KeyValue;
 
@@ -122,4 +122,4 @@ private:
 
 
 
-} // namespace dbg::mi
+} // namespace mdbg::mi

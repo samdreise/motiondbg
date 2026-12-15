@@ -2,9 +2,9 @@
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "shared/error.h"
 
-namespace dbg {
+namespace mdbg {
 
-Handler::Handler(const char* handler_type, GdbInterface& gdb): type(handler_type), gdb_(gdb) { gdb_.add_handler(*this); }
+Handler::Handler(const char* handler_type, Interface& gdb): type(handler_type), gdb_(gdb) { gdb_.add_handler(*this); }
 
 
 void Handler::request_command(std::string command, ResponseCallback callback) {
@@ -27,4 +27,4 @@ void Handler::request_command(std::string command, ResponseCallback callback) {
 }
 
 
-} // namespace dbg
+} // namespace mdbg

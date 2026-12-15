@@ -7,12 +7,12 @@
 #include "shared/logging.h"
 
 
-namespace dbg {
-class GdbInterface;
+namespace mdbg {
+class Interface;
 
 class AsyncHandler { 
 public:
-    explicit AsyncHandler(GdbInterface& gdb) : gdb_(gdb), log_("AsyncHandler", "async_response_logs.txt") {
+    explicit AsyncHandler(Interface& gdb) : interface_(gdb), log_("AsyncHandler", "async_response_logs.txt") {
     }
 
     
@@ -27,7 +27,7 @@ public:
     }
 
 private:
-    GdbInterface& gdb_;
+    Interface& interface_;
     StatusLogger log_;
 
     bool caught_unexpected_;

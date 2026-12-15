@@ -1,64 +1,27 @@
 
 #pragma once
 
+#include <cassert>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <map>
+#include <unordered_map>
 #include <vector>
 
 #include "shared/error.h"
 #include "mi_record_parser.h"
 
 
-namespace dbg {
-
-/*
- * @brief - every field name gdb can put in the output of the -var-* commands
- *
- *   -var-create                 name, numchild, value, type, thread-id, has_more, dynamic, displayhint
- *   -var-list-children          numchild, has_more, children=[child={name, exp, numchild, value, type, thread-id, frozen, ...}]
- *   -var-update                 changelist=[{name, value, in_scope, type_changed, new_type, new_num_children, new_children, ...}]
- *   -var-info-expression        lang, exp
- *   -var-info-path-expression   path_expr
- *   -var-show-attributes        attr
- *   -var-show-format / -var-set-format   format
-*/
-enum class Keynum : int_fast8_t {
-    // -var-create / child fields
-    Name,               // name
-    Exp,                // exp
-    NumChild,           // numchild
-    Value,              // value
-    Type,               // type
-    ThreadId,           // thread-id
-    HasMore,            // has_more
-    DisplayHint,        // displayhint
-    Dynamic,            // dynamic
-    Frozen,             // frozen
-
-    // -var-list-children
-    Children,           // children
-    Child,              // child
-
-    // -var-update
-    ChangeList,         // changelist
-    InScope,            // in_scope
-    TypeChanged,        // type_changed
-    NewType,            // new_type
-    NewNumChildren,     // new_num_children
-    NewChildren,        // new_children
-
-    // -var-info-* / -var-show-* / -var-set-format
-    Lang,               // lang
-    PathExpr,           // path_expr
-    Attr,               // attr
-    Format,             // format
+struct string_view_hash {
+    using is_transparent = void;
+    std::size_t operator()(std::string_view sv) const noexcept {
+        return std::hash<std::string_view>{}(sv);
+    }
 };
 
 
-enum class NodeID : uint32_t {};
+namespace mdbg {
 
 
 /**
@@ -80,9 +43,8 @@ enum class Scope : uint_fast8_t {
  * Constructed from a Value::Tuple we parsed from gdb's response to either the -var-create or 
  * -var-list-children command (Both commands respectively correspond to whether it is a child or
  * top level "root" variable we create - though this is handled by the callback functions found
- * in stack_handler.h)
+ * in var_handler.h)
  *
- * VNodeTree::add() sets parent / child_ids
  */
 struct VNode {
 
@@ -95,11 +57,12 @@ struct VNode {
 
     bool dynamic  = false;  // not present in response = false, dynamic="1" = true
     bool frozen   = false;  // gdb only sends frozen="1" when true with -var-set-frozen
-    Scope scope   = Scope::InScope; // gdb's 'in_scope' - only reported on -var-update, so initialize to InScope
-                                    // (it should be, given we create our tree from in scope locals)
+    bool has_more = false;
 
+    Scope scope = Scope::InScope;
+    bool root = false;
 
-    std::optional<VNode*> parent;
+    VNode* parent = nullptr;
     std::vector<VNode*> children;      // filled by calling VNodeTree::add() on all corresponding children
 
     /**
@@ -119,23 +82,41 @@ struct VNode {
      */
     [[nodiscard]] static Result<VNode> from(const mi::Value& v);
     void print(size_t indent = 0) const;
+
+
 };
 
+using NodeMap = std::unordered_map<std::string, VNode, string_view_hash, std::equal_to<>>;
 
-
-class VNodeTree {
+class NodeTree {
 public:
-    // adds vnode as a root (no parent) or as a child of parent. Fails if the name is taken or parent doesn't exist
-    [[nodiscard]] Result<> add(VNode vnode, std::optional<VNode*> parent = std::nullopt);
+    Result<> add_root(const mi::Value& v);
+    Result<> add_child(VNode* parent, const mi::Value& c);
 
-    [[nodiscard]] Result<> find_id(std::string_view name) const;
-    [[nodiscard]] Result<VNode*> find(std::string_view name); // VNode* may dangle if add() is called
-    [[nodiscard]] Result<std::vector<VNode*>> get_children(NodeID id);
+    Result<VNode*> find(std::string_view key) {
+        auto it = nodes_.find(key);
 
-    size_t size() const { return nodes_.size(); }
+        if (it == nodes_.end()) return fail(ErrorKind::VNodeLookupFailed, "Could not find '{}'", key);
+
+        return &it->second;
+    }
+
+    Result<VNode*> find_root(std::string_view key) {
+        auto it = nodes_.find(key);
+
+        if (it == nodes_.end()) return fail(ErrorKind::VNodeLookupFailed, "Could not find '{}'", key);
+
+        VNode& node = it->second;
+        assert(node.root == (node.parent == nullptr));
+        assert(node.root);
+
+        return &node;
+    }
 
 private:
-    std::map<std::string, VNode> nodes_;
+
+    std::vector<std::string> keys_; // names of top level local root VNode's
+    NodeMap nodes_;                    // houses all variables in flat storage
 };
 
 }
