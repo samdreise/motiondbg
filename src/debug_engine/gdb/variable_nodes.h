@@ -98,10 +98,18 @@ public:
     Result<> add_child(VNode* parent, const mi::Value& c);
     Result<> remove(VNode* vnode);
 
-    Result<VNode*> find(std::string_view key) {
+    Result<VNode*> get(std::string_view key) { // expect variable to exist
         auto it = nodes_.find(key);
 
         if (it == nodes_.end()) return fail(ErrorKind::VNodeLookupFailed, "Could not find '{}'", key);
+
+        return &it->second;
+    }
+
+    VNode* find(std::string_view key) { // variable might not exist - nullptr if it doesn't
+        auto it = nodes_.find(key);
+
+        if (it == nodes_.end()) return nullptr;
 
         return &it->second;
     }
@@ -110,17 +118,6 @@ public:
 
     void print(std::ostream& os) const;
 
-    Result<VNode*> find_root(std::string_view key) {
-        auto it = nodes_.find(key);
-
-        if (it == nodes_.end()) return fail(ErrorKind::VNodeLookupFailed, "Could not find '{}'", key);
-
-        VNode& node = it->second;
-        assert(node.root == (node.parent == nullptr));
-        assert(node.root);
-
-        return &node;
-    }
 
 private:
 

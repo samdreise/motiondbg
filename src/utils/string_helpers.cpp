@@ -66,6 +66,8 @@ Result<std::string> create_unescaped_string(std::string_view sv) {
 
 
 Result<size_t> string_view_to_size_t(const std::string_view& sv) {
+    if (sv.empty()) return fail(ErrorKind::UnexpectedValueField, "Attempted to convert empty field to size_t");
+
     std::string_view::const_iterator it = sv.begin();
     size_t num = 0;
     while (it != sv.end()) {

@@ -29,16 +29,19 @@ bool has_children(const VNode* vnode) {
 } // namespace
 
 
-void VarHandler::get_locals() {
-    request_command("-stack-list-locals --no-values", [this](const mi::Response& response) {
-        return on_locals_listed(response);
+void VarHandler::get_stack_variables() {
+    request_command("-stack-list-variables --simple-values", [this](const mi::Response& response) {
+        return on_stack_listed(response);
     });
 }
 
 void VarHandler::on_stopped() {
+    get_stack_variables();
+
+    
     if (flag)
     {
-        get_locals();
+        get_stack_variables();
         flag = false;
     } else {
 
@@ -59,23 +62,27 @@ void VarHandler::set_var_update_range(const std::string& name) {
 }
 
 
-Result<> VarHandler::on_locals_listed(const mi::Response& listed_locals) {
-    const mi::Value* local_list = listed_locals.find("locals");
-    if (!local_list || !local_list->is_list())
-        return fail(ErrorKind::UnexpectedValueField, "-stack-list-locals reply has no 'locals' list");
+Result<> VarHandler::on_stack_listed(const mi::Response& listed_variables) {
+    const mi::Value* variable_list = listed_variables.find("variables");
+    if (!variable_list || !variable_list->is_list())
+        return fail(ErrorKind::UnexpectedValueField, "-stack-list-variables reply has no 'variables' list");
 
-    for (const mi::Value& local : *local_list->as_list()) {
-        const std::string_view* local_name = local.as_string();
-        if (!local_name) return fail(ErrorKind::UnexpectedValueField, "-stack-list-locals entry was not a string");
+    for (const mi::Value& var : *variable_list->as_list()) {
+        const auto var_name = var.find_string("name");
+        if (!var_name) return fail(ErrorKind::UnexpectedValueField, "-stack-list-variables entry was not a string");
 
-        request_command(std::format("-var-create - * {}", *local_name), [this](const mi::Response& response) { 
+        const auto var_arg = var.find_string("arg");
+
+        if (var_arg) {
+            //TODO Var is an arguement - create as such
+        }
+        request_command(std::format("-var-create - * {}", *var_name), [this](const mi::Response& response) { 
             return on_var_created(response);
         });
     }
 
-    log_.log("Found {} locals", local_list->as_list()->size());
+    log_.log("Found {} variables/args in current stack frame", variable_list->as_list()->size());
 
-    utl::trace("VarHandler::on_locals_listed() >> found {} locals", local_list->as_list()->size());
     return {};
 }
 
@@ -86,7 +93,7 @@ Result<> VarHandler::on_var_created(const mi::Response& response) {
 
     if (!result) return add_fail_context(result, "Unable to add root VNode to locals");
 
-    auto local = locals().find(*response.get().find_string("name"));
+    auto local = locals().get(*response.get().find_string("name"));
 
     if (!local) return fail(ErrorKind::VNodeLookupFailed, "Error adding root VNode to local's NodeTree");
 
@@ -154,9 +161,10 @@ Result<> VarHandler::on_children_listed(const mi::Response& response, VNode* par
         auto result = locals().add_child(parent, child);
         if (!result) return std::unexpected{result.error()};
         
-        auto vnode = locals().find(*name);
+        auto vnode = locals().get(*name);
         if (!vnode) return fail(ErrorKind::VNodeLookupFailed, "Error adding child VNode to parent: {}", parent->name);
 
+        if ((*vnode)->dynamic) set_var_update_range((*vnode)->name);
 
         if (has_children(*vnode)) request_children(*vnode);
         
@@ -167,6 +175,12 @@ Result<> VarHandler::on_children_listed(const mi::Response& response, VNode* par
 }
 
 
+
+void VarHandler::get_updates() {
+    request_command("-var-update *", [this](const mi::Response& response) {
+        return on_var_update(response);
+    });
+}
 Result<> VarHandler::on_var_update(const mi::Response& response) {
     const mi::Value* changelist = response.find("changelist");
     if (!changelist || !changelist->is_list())
@@ -175,25 +189,68 @@ Result<> VarHandler::on_var_update(const mi::Response& response) {
     for (const mi::Value& change : *changelist->as_list()) {
         auto name = change.find_string("name");
         if (!name) return fail(ErrorKind::UnexpectedValueField, "-var-update did not provide needed field 'name', responded: {}", response.get_line());
+        
+        
+        VNode* vnode = locals().find(*name);
 
-        //auto node = tree().find(*name);
-        //if (!node) {
-        //    continue; // access specifier, skip
-        //}
+        if (!vnode) {
+            continue; // access specifier (we hope)
+        }
 
-        //if (auto scope_text = change.find_string("in_scope")) {
-        //    auto scope = scope_from_string(*scope_text);
-        //    if (!scope) return add_fail_context(scope, "Reading in_scope of '{}'", *name);
-        //    (*node)->scope = *scope; // TODO - Scope::Invalid means the varobj should be deleted
-        //}
+        if (auto in_scope = change.find_string("in_scope")) {
+            auto scope = scope_from_string(*in_scope);
 
-        //if (auto escaped_value = change.find_string("value")) {
-        //    auto value = utl::create_unescaped_string(*escaped_value);
-        //    if (!value) return add_fail_context(value, "Reading new value of '{}'", *name);
-        //    (*node)->value = std::move(*value);
-        //}
 
-        // TODO - type_changed / new_num_children / new_children (ie a std::vector growing)
+            if (!scope) return add_fail_context(scope, "Reading in_scope of '{}'", *name);
+
+            if (*scope == Scope::Invalid) {
+                auto rm = locals().remove(vnode);
+                if (!rm) return add_fail_context(rm, "While attempting to update '{}'", *name);
+                continue;
+            }
+
+            vnode->scope = *scope;
+        }
+
+        if (auto updated_value = change.find_string("value")) {
+            auto value = utl::create_unescaped_string(*updated_value);
+            if (!value) return add_fail_context(value, "Reading new value of '{}'", *name);
+            vnode->value = std::move(*value);
+        }
+
+        if (auto new_num_children = change.find_string("new_num_children")) {
+
+            auto new_count = utl::string_view_to_size_t(*new_num_children);
+            if (!new_count) return add_fail_context(new_count, "Could not update variable '{}'", *name);
+
+            // handles the case that the dynamic array got smaller
+            while (vnode->children.size() > *new_count) {
+                auto rm = locals().remove(vnode->children.back());
+                if (!rm) return add_fail_context(rm, "Could not shrink '{}'", *name);
+            }
+
+            // handles the case that the dynamic array got larger
+            if (auto new_children = change.find("new_children")) {
+                if (!new_children || !new_children->is_list()) return fail(ErrorKind::UnexpectedValueField, "Could not find needed field 'new_children'");
+
+                for (const mi::Value& child : *new_children->as_list()) {
+                    auto add = locals().add_child(vnode, child);
+                    if (!add) return add_fail_context(add, "Could not update '{}'", *name);
+
+                    auto child_name = child.find_string("name");
+                    if (!child_name) return fail(ErrorKind::UnexpectedValueField, "New child of '{}' has no 'name'", *name);
+
+                    auto added = locals().get(*child_name);
+                    if (!added) return add_fail_context(added, "Could not find new child of '{}'", *name);
+
+                    if ((*added)->dynamic) set_var_update_range((*added)->name);
+                    if (has_children(*added)) request_children(*added);
+                }
+            }
+
+            vnode->numchild = *new_count;
+        }
+
     }
 
     return {};

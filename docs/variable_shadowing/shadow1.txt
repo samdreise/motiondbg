@@ -1,0 +1,252 @@
+==== 1 -enable-pretty-printing
+[result] done
+
+==== 2 -break-insert main
+[result] done
+{
+  "bkpt": {
+    "number": "1",
+    "type": "breakpoint",
+    "disp": "keep",
+    "enabled": "y",
+    "addr": "0x000000000000111d",
+    "func": "main()",
+    "file": "shadow1.cpp",
+    "fullname": "/home/sjd/Projects/motiondbg/scripts/shadow1/shadow1.cpp",
+    "line": "5",
+    "thread-groups": [
+      "i1"
+    ],
+    "times": "0",
+    "original-location": "main"
+  }
+}
+
+==== 3 -exec-run
+[result] running
+
+==== 4 -stack-info-depth
+[result] done
+{
+  "depth": "1"
+}
+
+==== 5 -stack-info-frame
+[result] done
+{
+  "frame": {
+    "level": "0",
+    "addr": "0x000055555555511d",
+    "func": "main",
+    "file": "shadow1.cpp",
+    "fullname": "/home/sjd/Projects/motiondbg/scripts/shadow1/shadow1.cpp",
+    "line": "5",
+    "arch": "i386:x86-64"
+  }
+}
+
+==== 6 -stack-list-frames
+[result] done
+{
+  "stack": [
+    {
+      "level": "0",
+      "addr": "0x000055555555511d",
+      "func": "main",
+      "file": "shadow1.cpp",
+      "fullname": "/home/sjd/Projects/motiondbg/scripts/shadow1/shadow1.cpp",
+      "line": "5",
+      "arch": "i386:x86-64"
+    }
+  ]
+}
+
+==== 7 -stack-list-variables --simple-values
+[result] done
+{
+  "variables": [
+    {
+      "name": "initial_var",
+      "type": "int",
+      "value": "0"
+    }
+  ]
+}
+
+==== 8 -var-create - * initial_var
+[result] done
+{
+  "name": "var1",
+  "numchild": "0",
+  "value": "0",
+  "type": "int",
+  "thread-id": "1",
+  "has_more": "0"
+}
+
+==== 9 -var-list-children --all-values var1
+[result] done
+{
+  "numchild": "0",
+  "has_more": "0"
+}
+
+==== 10 -exec-next
+[result] running
+
+==== 11 -var-update *
+[result] done
+{
+  "changelist": []
+}
+
+==== 12 -stack-info-depth
+[result] done
+{
+  "depth": "1"
+}
+
+==== 13 -stack-info-frame
+[result] done
+{
+  "frame": {
+    "level": "0",
+    "addr": "0x0000555555555124",
+    "func": "main",
+    "file": "shadow1.cpp",
+    "fullname": "/home/sjd/Projects/motiondbg/scripts/shadow1/shadow1.cpp",
+    "line": "7",
+    "arch": "i386:x86-64"
+  }
+}
+
+==== 14 -stack-list-frames
+[result] done
+{
+  "stack": [
+    {
+      "level": "0",
+      "addr": "0x0000555555555124",
+      "func": "main",
+      "file": "shadow1.cpp",
+      "fullname": "/home/sjd/Projects/motiondbg/scripts/shadow1/shadow1.cpp",
+      "line": "7",
+      "arch": "i386:x86-64"
+    }
+  ]
+}
+
+==== 15 -stack-list-variables --simple-values
+[result] done
+{
+  "variables": [
+    {
+      "name": "shadowed_int_variable",
+      "type": "int",
+      "value": "-135539400"
+    },
+    {
+      "name": "initial_var",
+      "type": "int",
+      "value": "0"
+    }
+  ]
+}
+
+==== 16 -var-create - * shadowed_int_variable
+[result] done
+{
+  "name": "var2",
+  "numchild": "0",
+  "value": "-135539400",
+  "type": "int",
+  "thread-id": "1",
+  "has_more": "0"
+}
+
+==== 17 -exec-next
+[result] running
+
+==== 18 -var-update *
+[result] done
+{
+  "changelist": [
+    {
+      "name": "var2",
+      "in_scope": "false",
+      "type_changed": "false",
+      "has_more": "0"
+    }
+  ]
+}
+
+==== 19 -var-delete var2
+[result] done
+{
+  "ndeleted": "1"
+}
+
+==== 20 -stack-info-depth
+[result] done
+{
+  "depth": "1"
+}
+
+==== 21 -stack-info-frame
+[result] done
+{
+  "frame": {
+    "level": "0",
+    "addr": "0x000055555555512b",
+    "func": "main",
+    "file": "shadow1.cpp",
+    "fullname": "/home/sjd/Projects/motiondbg/scripts/shadow1/shadow1.cpp",
+    "line": "9",
+    "arch": "i386:x86-64"
+  }
+}
+
+==== 22 -stack-list-frames
+[result] done
+{
+  "stack": [
+    {
+      "level": "0",
+      "addr": "0x000055555555512b",
+      "func": "main",
+      "file": "shadow1.cpp",
+      "fullname": "/home/sjd/Projects/motiondbg/scripts/shadow1/shadow1.cpp",
+      "line": "9",
+      "arch": "i386:x86-64"
+    }
+  ]
+}
+
+==== 23 -stack-list-variables --simple-values
+[result] done
+{
+  "variables": [
+    {
+      "name": "shadowed_int_variable",
+      "type": "int",
+      "value": "32767"
+    },
+    {
+      "name": "initial_var",
+      "type": "int",
+      "value": "0"
+    }
+  ]
+}
+
+==== 24 -var-create - * shadowed_int_variable
+[result] done
+{
+  "name": "var3",
+  "numchild": "0",
+  "value": "32767",
+  "type": "int",
+  "thread-id": "1",
+  "has_more": "0"
+}
+

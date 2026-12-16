@@ -189,7 +189,7 @@ TEST(NodeTree, AddRootAndChildren) {
 
     ASSERT_TRUE(result);
 
-    auto find = tree.find_root("var1");
+    auto find = tree.get("var1");
 
     ASSERT_TRUE(find);
 
@@ -216,8 +216,8 @@ TEST(NodeTree, AddRootAndChildren) {
     auto& var1x = *var1.children[0];
     auto& var1y = *var1.children[1];
 
-    auto var1x_from_tree = tree.find("var1.public.x");
-    auto var1y_from_tree = tree.find("var1.public.y");
+    auto var1x_from_tree = tree.get("var1.public.x");
+    auto var1y_from_tree = tree.get("var1.public.y");
 
     EXPECT_TRUE(var1x_from_tree);
     EXPECT_TRUE(var1y_from_tree);

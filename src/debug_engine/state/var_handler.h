@@ -37,10 +37,11 @@ public:
     }
 
     void on_stopped() override;
-    void get_locals();
+    void get_stack_variables();
+    void get_updates();
 
 
-    Result<> on_locals_listed(const mi::Response& response);
+    Result<> on_stack_listed(const mi::Response& response);
     Result<> on_var_created(const mi::Response& response);
     Result<> on_var_update(const mi::Response& response);
     Result<> on_children_listed(const mi::Response& response, VNode* parent);

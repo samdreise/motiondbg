@@ -1,0 +1,26 @@
+-enable-pretty-printing
+-break-insert main
+-exec-run
+-stack-info-depth
+-stack-info-frame
+-stack-list-frames
+-stack-list-variables --simple-values
+-var-create - * initial_var
+-var-list-children --all-values var1
+#
+-exec-next
+-var-update *
+-stack-info-depth
+-stack-info-frame
+-stack-list-frames
+-stack-list-variables --simple-values
+-var-create - * shadowed_int_variable
+#
+-exec-next
+-var-update *
+-var-delete var2
+-stack-info-depth
+-stack-info-frame
+-stack-list-frames
+-stack-list-variables --simple-values
+-var-create - * shadowed_int_variable

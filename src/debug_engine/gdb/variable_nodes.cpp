@@ -126,17 +126,18 @@ Result<> NodeTree::remove(VNode* vnode) {
 
     std::string_view name = vnode->name;
     
-    for (VNode* child : vnode->children) {
-        auto rm = remove(child);
+    while (!vnode->children.empty()) {
+        auto rm = remove(vnode->children.back());
         if (!rm) return add_fail_context(rm, "Could not remove VNode '{}', child not found", name);
     }
 
     if (vnode->parent) {
-        utl::trace("Removing '{}' from parent...", vnode->name);
-
         VNode* parent = vnode->parent;
         std::erase(parent->children, vnode);
     }
+
+    if (vnode->root) std::erase(keys_, vnode->name);
+
     nodes_.erase(name);
 
     return {};
