@@ -32,7 +32,7 @@ int main() {
     varhandler.get_locals();
     
     gdb.pump_until_idle();
-    auto v =varhandler.locals().find("var2.[1].[2]");
+    auto v = varhandler.locals().find("var2.[1].[2]");
     if (!v) return 1;
 
     auto x = varhandler.locals().remove(*v);

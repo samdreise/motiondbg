@@ -158,8 +158,7 @@ void VNode::print(std::ostream& os, size_t indent) const {
     if (!children.empty()) {
         os << pad << " children=[\n";
         for (const VNode* child : children) {
-            if (child) // can be nullptr if deleted
-                child->print(os, indent + 2);
+            child->print(os, indent + 2);
         }
         os << pad << " ]\n";
     }
