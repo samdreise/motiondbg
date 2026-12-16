@@ -120,6 +120,27 @@ Result<> NodeTree::add_child(VNode* parent, const mi::Value& c) {
     return {};
 }
 
+Result<> NodeTree::remove(VNode* vnode) {
+
+    assert(nodes_.find(vnode->name) != nodes_.end()); // should be impossible state, have done plenty of checking elsewhere
+
+    std::string_view name = vnode->name;
+    
+    for (VNode* child : vnode->children) {
+        auto rm = remove(child);
+        if (!rm) return add_fail_context(rm, "Could not remove VNode '{}', child not found", name);
+    }
+
+    if (vnode->parent) {
+        utl::trace("Removing '{}' from parent...", vnode->name);
+
+        VNode* parent = vnode->parent;
+        std::erase(parent->children, vnode);
+    }
+    nodes_.erase(name);
+
+    return {};
+}
 
 void VNode::print(std::ostream& os, size_t indent) const {
     std::string pad(indent, ' ');
@@ -136,7 +157,10 @@ void VNode::print(std::ostream& os, size_t indent) const {
 
     if (!children.empty()) {
         os << pad << " children=[\n";
-        for (const VNode* child : children) child->print(os, indent + 2);
+        for (const VNode* child : children) {
+            if (child) // can be nullptr if deleted
+                child->print(os, indent + 2);
+        }
         os << pad << " ]\n";
     }
 

@@ -49,7 +49,9 @@ void VarHandler::on_stopped() {
 
 }
 
-void VarHandler::set_var_update_range_limit(const std::string& name) {
+void VarHandler::set_var_update_range(const std::string& name) {
+
+    log_.log("Limited update range for dynamic var '{}'", name);
     // similarly to capping the listed children from idx 0 - 100 -var-update 
     // must also be sent with a max range flag or EVERYTHING WILL BE DESTROYED
     // when we attempt to update 5,000,000,000 children
@@ -58,7 +60,6 @@ void VarHandler::set_var_update_range_limit(const std::string& name) {
 
 
 Result<> VarHandler::on_locals_listed(const mi::Response& listed_locals) {
-    listed_locals.print(std::cout);
     const mi::Value* local_list = listed_locals.find("locals");
     if (!local_list || !local_list->is_list())
         return fail(ErrorKind::UnexpectedValueField, "-stack-list-locals reply has no 'locals' list");
@@ -72,12 +73,13 @@ Result<> VarHandler::on_locals_listed(const mi::Response& listed_locals) {
         });
     }
 
+    log_.log("Found {} locals", local_list->as_list()->size());
+
     utl::trace("VarHandler::on_locals_listed() >> found {} locals", local_list->as_list()->size());
     return {};
 }
 
 Result<> VarHandler::on_var_created(const mi::Response& response) {
-    response.print(std::cout);
     auto vnode = VNode::from(response.get());
 
     auto result = locals().add_root(response.get());
@@ -91,9 +93,11 @@ Result<> VarHandler::on_var_created(const mi::Response& response) {
 
     
     const std::string& name = (*local)->name;
-    if ((*local)->dynamic) set_var_update_range_limit(name);
+    if ((*local)->dynamic) set_var_update_range(name);
 
+    log_.log("Var created: {}", name);
     if (has_children(*local)) request_children(*local);
+
 
     return {};
 }
@@ -108,7 +112,6 @@ void VarHandler::request_children(VNode* vnode, std::optional<std::string_view> 
     }
 
     if (vnode->dynamic) {
-
         request_command(
             std::format("-var-list-children --simple-values {} 0 {}", parent_name, kMaxChildrenPerList),
             [this, vnode](const mi::Response& response){
@@ -127,7 +130,10 @@ void VarHandler::request_children(VNode* vnode, std::optional<std::string_view> 
 };
 
 Result<> VarHandler::on_children_listed(const mi::Response& response, VNode* parent) { 
-    response.print(std::cout);
+    log_.log("Children listed:");
+    response.print(log_.os()); // prints to log
+    std::print(log_.os(), "\n");
+
     const mi::Value* children = response.find("children");
     if (!children) return {};
     if (!children->is_list()) return fail(ErrorKind::UnexpectedValueField, "-var-list-children 'children' was not a list: {}", response.get_line());

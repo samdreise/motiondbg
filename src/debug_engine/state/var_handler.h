@@ -46,13 +46,13 @@ public:
     Result<> on_children_listed(const mi::Response& response, VNode* parent);
 
     void print() { locals().print(std::cout); }
+    NodeTree& locals() { return gdb_.locals; }
 private:
     bool flag = true;
     StatusLogger log_;
-    NodeTree& locals() { return gdb_.locals; }
 
     void request_children(VNode* vnode, std::optional<std::string_view> name = std::nullopt);
-    void set_var_update_range_limit(const std::string& name); // call for all dynamic varobj
+    void set_var_update_range(const std::string& name); // call for all dynamic varobj
 
 };
 

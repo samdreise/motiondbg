@@ -220,11 +220,11 @@ Result<> GdbHandler::stop() {
         reader_thread_.join();
     }
 
-    int exit_status = close(fd_from_gdb_); //exit status collected
+    close(fd_from_gdb_); //exit status collected
     fd_from_gdb_ = -1;
     pid_ = -1;
 
-    log_.log("Child gdb process reaped successfully, exited with status: {}", exit_status);
+    log_.log("Child gdb process reaped successfully");
 
     return {}; 
 }

@@ -30,9 +30,12 @@ int main() {
     gdb.request_command("-exec-next", nullptr);
     gdb.pump_until_idle();
     varhandler.get_locals();
+    
     gdb.pump_until_idle();
-    gdb.callback_count();
+    auto v =varhandler.locals().find("var2.[1].[2]");
+    if (!v) return 1;
 
+    auto x = varhandler.locals().remove(*v);
     varhandler.print();
 
     

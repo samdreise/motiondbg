@@ -96,6 +96,7 @@ class NodeTree {
 public:
     Result<> add_root(const mi::Value& v);
     Result<> add_child(VNode* parent, const mi::Value& c);
+    Result<> remove(VNode* vnode);
 
     Result<VNode*> find(std::string_view key) {
         auto it = nodes_.find(key);

@@ -49,6 +49,8 @@ public:
         std::println(file_, "[{:%F %T}] {}::{}() \n\t-> {}\n", now(), name_, func_name, msg);
     }
 
+    std::ofstream& os() { return file_; }
+
 private:
     static std::string_view extract_function_name(std::string_view sv);
     std::string name_;
