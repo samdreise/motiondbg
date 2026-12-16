@@ -38,7 +38,7 @@ public:
 
     void on_stopped() override;
     void get_stack_variables();
-    void get_updates();
+    void get_var_updates();
 
 
     Result<> on_stack_listed(const mi::Response& response);

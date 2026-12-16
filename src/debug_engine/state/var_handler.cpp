@@ -36,20 +36,18 @@ void VarHandler::get_stack_variables() {
 }
 
 void VarHandler::on_stopped() {
+    get_var_updates();          // delete any out of scope variables
     get_stack_variables();
-
+    // CHECK FOR CHANGES IN CURRENT VAR LIST
     
-    if (flag)
-    {
-        get_stack_variables();
-        flag = false;
-    } else {
+    // REFLECT CURRENT STACK STATE & REMOVE ANY OUT-OF-SCOPE VARIABLES
 
+}
+
+void VarHandler::get_var_updates() {
         request_command("-var-update --all-values *", [this](const mi::Response& response) {
             return on_var_update(response);
         });
-    }
-
 }
 
 void VarHandler::set_var_update_range(const std::string& name) {
@@ -174,13 +172,6 @@ Result<> VarHandler::on_children_listed(const mi::Response& response, VNode* par
     return {};
 }
 
-
-
-void VarHandler::get_updates() {
-    request_command("-var-update *", [this](const mi::Response& response) {
-        return on_var_update(response);
-    });
-}
 Result<> VarHandler::on_var_update(const mi::Response& response) {
     const mi::Value* changelist = response.find("changelist");
     if (!changelist || !changelist->is_list())
@@ -207,6 +198,11 @@ Result<> VarHandler::on_var_update(const mi::Response& response) {
                 auto rm = locals().remove(vnode);
                 if (!rm) return add_fail_context(rm, "While attempting to update '{}'", *name);
                 continue;
+            }
+
+            if (*scope == Scope::OutOfScope) {
+
+                request_command(std::format("-var-delete {}", vnode->name), nullptr);
             }
 
             vnode->scope = *scope;
