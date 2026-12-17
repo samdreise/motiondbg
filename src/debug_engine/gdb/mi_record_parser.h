@@ -43,6 +43,7 @@ enum class ResultClass : uint8_t { Done, Running, Connected, Error, Exit };
 
 enum class AsyncClass : int_fast8_t { Stopped, Running, ThreadCreated, BreakpointModified, Other };
 
+
 /*
  * @brief - owns a Record and creates associated value tree if needed, deduced by the records Type
  * and "type associated status" - i made this up
@@ -106,6 +107,7 @@ public:
     const Value* find(std::string_view key) const { return results_.find(key); } // shortcut for get().find()
 
     void print(std::ostream& os) const;
+    std::string_view response_class_as_string() const;
 
     bool async() const {
         return type() == RecordType::ExecAsync

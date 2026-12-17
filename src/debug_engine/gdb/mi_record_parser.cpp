@@ -272,8 +272,34 @@ Response::Response(Record record) : record_(std::move(record)) { // Response own
 
 void Response::print(std::ostream& os) const {
     if (const Value::Tuple* results = results_.as_tuple()) {
-        for (const KeyValue& key_value : *results) print_key_value(os, key_value, 0);
+        for (const KeyValue& key_value : *results) print_key_value(os, key_value, 2);
     }
+}
+
+std::string_view Response::response_class_as_string() const {
+    if (const auto result_class = get_result_class()) {
+        switch (*result_class) {
+            case ResultClass::Done:      return "ResultClass::Done";
+            case ResultClass::Running:   return "ResultClass::Running";
+            case ResultClass::Connected: return "ResultClass::Connected";
+            case ResultClass::Error:     return "ResultClass::Error";
+            case ResultClass::Exit:      return "ResultClass::Exit";
+        }
+        return "ResultClass::Unknown";
+    }
+
+    if (const auto async_class = get_async_class()) {
+        switch (*async_class) {
+            case AsyncClass::Stopped:            return "AsyncClass::Stopped";
+            case AsyncClass::Running:            return "AsyncClass::Running";
+            case AsyncClass::ThreadCreated:      return "AsyncClass::ThreadCreated";
+            case AsyncClass::BreakpointModified: return "AsyncClass::BreakpointModified";
+            case AsyncClass::Other:              return "AsyncClass::Other";
+        }
+        return "AsyncClass::Unknown";
+    }
+
+    return "None";
 }
 
 
