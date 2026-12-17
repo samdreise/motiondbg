@@ -98,6 +98,7 @@ TEST(Response, SimpleTokenAndDoneResponse) {
     EXPECT_EQ(response.status(), mi::Status::Ok);
     EXPECT_EQ(response.token(), 7u);
     EXPECT_EQ(response.status_message(), "done");
+    EXPECT_FALSE(response.async());
     ASSERT_TRUE(response.get().is_tuple());
     EXPECT_TRUE(response.get().as_tuple()->empty());
 }
@@ -128,6 +129,7 @@ TEST(Response, ParsesAsyncStoppedRecord) {
     ASSERT_EQ(response.status(), mi::Status::Ok);
     EXPECT_EQ(response.type(), mi::RecordType::ExecAsync);
     EXPECT_EQ(response.status_message(), "stopped");
+    EXPECT_TRUE(response.async());
     EXPECT_EQ(*response.find("reason")->as_string(), "breakpoint-hit");
 
     const mi::Value* frame = response.find("frame");
@@ -161,6 +163,7 @@ TEST(Response, ProgramOutputStaysMalformed) {
     mi::Response response{ make_record("Hello world") };
 
     EXPECT_EQ(response.status(), mi::Status::Malformed);
+    EXPECT_FALSE(response.async());
     EXPECT_EQ(response.find("anything"), nullptr);
 }
 
@@ -168,6 +171,7 @@ TEST(Response, MalformedKeepsResultsParsedBeforeTheError) {
     mi::Response response{ make_record(R"(^done,good="1",bad=)") };
 
     EXPECT_EQ(response.status(), mi::Status::Malformed);
+    EXPECT_FALSE(response.async());
 
     const mi::Value* good = response.find("good");
     ASSERT_NE(good, nullptr);
@@ -200,6 +204,7 @@ TEST(Response, ParsesNotifyAsyncRecord) {
     ASSERT_EQ(response.status(), mi::Status::Ok);
     EXPECT_EQ(response.type(), mi::RecordType::NotifyAsync);
     EXPECT_EQ(response.status_message(), "thread-created");
+    EXPECT_TRUE(response.async());
     EXPECT_EQ(*response.find("id")->as_string(), "1");
     EXPECT_EQ(*response.find("group-id")->as_string(), "i1");
 }

@@ -266,6 +266,7 @@ Response::Response(Record record) : record_(std::move(record)) { // Response own
     if (result_class && *result_class == ResultClass::Error) {
         if (const Value* msg = find("msg"); msg && msg->is_string()) error_ = *msg->as_string();
     }
+
 }
 
 

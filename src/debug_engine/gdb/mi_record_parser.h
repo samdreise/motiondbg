@@ -107,6 +107,11 @@ public:
 
     void print(std::ostream& os) const;
 
+    bool async() const {
+        return type() == RecordType::ExecAsync
+            || type() == RecordType::NotifyAsync
+            || type() == RecordType::StatusAsync;
+    }
 
 private:
 
@@ -116,7 +121,7 @@ private:
     std::string_view error_;
     Status status_ = Status::Malformed;
 
-    std::variant<ResultClass, AsyncClass> event_class_;
+    std::variant<std::monostate, ResultClass, AsyncClass> event_class_;
 
 };
 
