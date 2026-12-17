@@ -31,7 +31,7 @@ bool has_children(const VNode* vnode) {
 
 void VarHandler::get_stack_variables() {
     request_command("-stack-list-variables --simple-values", [this](const mi::Response& response) {
-        return on_stack_listed(response);
+        return on_variables_listed(response);
     });
 }
 
@@ -60,10 +60,12 @@ void VarHandler::set_var_update_range(const std::string& name) {
 }
 
 
-Result<> VarHandler::on_stack_listed(const mi::Response& listed_variables) {
+Result<> VarHandler::on_variables_listed(const mi::Response& listed_variables) {
     const mi::Value* variable_list = listed_variables.find("variables");
     if (!variable_list || !variable_list->is_list())
         return fail(ErrorKind::UnexpectedValueField, "-stack-list-variables reply has no 'variables' list");
+
+    listed_variables.print(std::cout);
 
     for (const mi::Value& var : *variable_list->as_list()) {
         const auto var_name = var.find_string("name");

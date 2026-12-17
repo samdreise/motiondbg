@@ -9,6 +9,7 @@
 #include <fcntl.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <cstring>
 #include "shared/error.h"
 
 
@@ -156,7 +157,9 @@ Result<> GdbHandler::start(const std::string_view executable) {
 
 
         //fell through error handling
-        std::println(stderr, "Execvp when attemping to start gdb fell through");
+        const char* msg = "Execvp when attempting to start gdb fell through";
+        size_t n = strlen(msg);
+        write(STDERR_FILENO, msg, n);
         _exit(COMMAND_NOT_FOUND); // (code 127)
     }
 

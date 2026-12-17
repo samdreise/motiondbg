@@ -60,8 +60,12 @@ struct VNode {
     bool frozen   = false;  // gdb only sends frozen="1" when true with -var-set-frozen
     bool has_more = false;
 
+
+
     Scope scope = Scope::InScope;
     bool root = false;
+    
+    bool arg = false;
 
     VNode* parent = nullptr;
     std::vector<VNode*> children;      // filled by calling VNodeTree::add() on all corresponding children
@@ -95,6 +99,7 @@ using NodeMap = std::unordered_map<std::string, VNode, string_view_hash, std::eq
 class NodeTree {
 public:
     Result<> add_root(const mi::Value& v);
+    Result<> add_arg(const mi::Value& v);
     Result<> add_child(VNode* parent, const mi::Value& c);
     Result<> remove(VNode* vnode);
 
@@ -114,14 +119,14 @@ public:
         return &it->second;
     }
 
-    const std::vector<std::string>& root_names() const { return keys_; }
+    const std::vector<std::string>& root_names() const { return root_k_; }
 
     void print(std::ostream& os) const;
 
 
 private:
-
-    std::vector<std::string> keys_;     // names of top level local root VNode's
+    std::vector<std::string> arg_k_;
+    std::vector<std::string> root_k_;     // names of top level variable root VNode's
     NodeMap nodes_;                     // houses all variables in flat storage
 };
 

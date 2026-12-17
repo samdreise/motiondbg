@@ -41,13 +41,13 @@ public:
     void get_var_updates();
 
 
-    Result<> on_stack_listed(const mi::Response& response);
+    Result<> on_variables_listed(const mi::Response& response);
     Result<> on_var_created(const mi::Response& response);
     Result<> on_var_update(const mi::Response& response);
     Result<> on_children_listed(const mi::Response& response, VNode* parent);
 
-    void print() { locals().print(std::cout); }
-    NodeTree& locals() { return gdb_.locals; }
+    void print() { stack_variables().print(std::cout); }
+    NodeTree& stack_variables() { return gdb_.locals; }
 private:
     bool flag = true;
     StatusLogger log_;

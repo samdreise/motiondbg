@@ -71,6 +71,10 @@ Result<VNode> VNode::from(const mi::Value& v) {
         vnode.has_more = (*has_more == "1");
     }
 
+    if (auto arg = v.find_string("arg")) {
+        vnode.arg = (*arg == "1");
+    }
+
 
     return vnode;
 }
@@ -78,10 +82,10 @@ Result<VNode> VNode::from(const mi::Value& v) {
 Result<> NodeTree::add_root(const mi::Value& v) {
     auto result = VNode::from(v);
 
-    if (!result) return add_fail_context(result, "Local could not be created");
+    if (!result) return add_fail_context(result, "Root variable could not be created");
 
     auto it = nodes_.find(result->name);
-    if (it != nodes_.end()) return fail(ErrorKind::VNodeAlreadyExists, "Attempted to add duplicate root VNode '{}' to locals", result->name);
+    if (it != nodes_.end()) return fail(ErrorKind::VNodeAlreadyExists, "Attempted to add duplicate root VNode '{}' to tree", result->name);
 
     result->root = true;
     assert(result->parent == nullptr);
@@ -89,9 +93,29 @@ Result<> NodeTree::add_root(const mi::Value& v) {
 
     std::string name = result->name;
 
-    keys_.emplace_back(name);
+    root_k_.emplace_back(name);
     nodes_.emplace(std::move(name), std::move(*result));
 
+    return {};
+}
+
+Result<> NodeTree::add_arg(const mi::Value& v) {
+    auto result = VNode::from(v);
+
+    if (!result) return add_fail_context(result, "Arg vnode could not be created");
+
+    auto it = nodes_.find(result->name);
+    if (it != nodes_.end()) return fail(ErrorKind::VNodeAlreadyExists, "Attempted to add duplicate arg VNode '{}' to tree", result->name);
+    
+    assert(result->arg == true); // should have been preset in VNode::from()
+    // Is arg only reported for bottom level variable?
+
+    if (!result->exp) result->exp = result->name;
+
+    std::string name = result->name;
+    arg_k_.emplace_back(name);
+    nodes_.emplace(std::move(name), std::move(*result));
+    
     return {};
 }
 
@@ -136,7 +160,7 @@ Result<> NodeTree::remove(VNode* vnode) {
         std::erase(parent->children, vnode);
     }
 
-    if (vnode->root) std::erase(keys_, vnode->name);
+    if (vnode->root) std::erase(root_k_, vnode->name);
 
     nodes_.erase(name);
 
@@ -154,6 +178,7 @@ void VNode::print(std::ostream& os, size_t indent) const {
     if (dynamic)  os << pad << " dynamic=1\n";
     if (frozen)   os << pad << " frozen=1\n";
     if (has_more) os << pad << " has_more=1\n";
+    if (arg)      os << pad << " arg=1\n";
     os << pad << " in_scope=" << scope_to_string(scope) << '\n';
 
     if (!children.empty()) {
@@ -168,7 +193,7 @@ void VNode::print(std::ostream& os, size_t indent) const {
 }
 
 void NodeTree::print(std::ostream& os) const {
-    for (const std::string& name : keys_) {
+    for (const std::string& name : root_k_) {
         auto it = nodes_.find(name);
         if (it != nodes_.end()) it->second.print(os);
     }

@@ -33,10 +33,8 @@ int main() {
     varhandler.print();
     gdb.request_command("-exec-next", nullptr);
     gdb.pump_until_idle();
-    varhandler.print();
 
     gdb.request_command("-exec-next", nullptr);
     gdb.pump_until_idle();
-    varhandler.print();
     return 0;
 }
