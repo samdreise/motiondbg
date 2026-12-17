@@ -47,8 +47,6 @@ target_sources(motiondbg_core PRIVATE
     src/debug_engine/state/handler.cpp
     src/debug_engine/state/var_tracker.h
     src/debug_engine/state/var_tracker.cpp
-    src/debug_engine/state/stack_frame_tracker.h
-    src/debug_engine/state/stack_frame_tracker.cpp
 )
 
 target_include_directories(motiondbg_core PUBLIC src)
