@@ -273,3 +273,134 @@ TEST(StopFrame, ArchIsNulloptWhenMissing) {
     ASSERT_TRUE(frame);
     EXPECT_EQ(frame->arch, std::nullopt);
 }
+
+
+namespace {
+
+Result<StopEvent> parse_event(std::string_view line) {
+    mi::Response response = make_response(std::string{ line });
+    return StopEvent::from(response.get());
+}
+
+} // namespace
+
+
+TEST(StopEvent, FailsWhenNotATuple) {
+    mi::Response response = make_response(std::string{ INT_ARGS_STOP });
+
+    auto event = StopEvent::from(*response.find("reason"));
+
+    ASSERT_FALSE(event);
+    EXPECT_EQ(event.error().kind, ErrorKind::UnexpectedValueField);
+}
+
+TEST(StopEvent, ReadsBreakpointHit) {
+    auto event = parse_event(INT_ARGS_STOP);
+
+    ASSERT_TRUE(event);
+    EXPECT_EQ(event->reason, "breakpoint-hit");
+    EXPECT_EQ(event->disp, "keep");
+    EXPECT_EQ(event->bkptno, 1);
+    EXPECT_EQ(event->thread_id, 1);
+    EXPECT_EQ(event->core, 21);
+    EXPECT_TRUE(event->all_threads_stopped);
+    EXPECT_TRUE(event->stopped_threads.empty());
+
+    ASSERT_TRUE(event->frame);
+    EXPECT_EQ(event->frame->func, "add");
+}
+
+TEST(StopEvent, ReadsStoppedThreadsList) {
+    auto event = parse_event(edited(INT_ARGS_STOP, R"(stopped-threads="all")", R"(stopped-threads=["1","3"])"));
+
+    ASSERT_TRUE(event);
+    EXPECT_FALSE(event->all_threads_stopped);
+    EXPECT_EQ(event->stopped_threads, (std::vector<int>{ 1, 3 }));
+}
+
+TEST(StopEvent, FailsOnNonNumericThreadId) {
+    auto event = parse_event(edited(INT_ARGS_STOP, R"(thread-id="1")", R"(thread-id="one")"));
+
+    ASSERT_FALSE(event);
+    EXPECT_EQ(event.error().kind, ErrorKind::ReadBadField);
+}
+
+TEST(StopEvent, FailsWhenFrameIsBad) {
+    auto event = parse_event(edited(INT_ARGS_STOP, R"(func="add",)", ""));
+
+    ASSERT_FALSE(event);
+    EXPECT_EQ(event.error().kind, ErrorKind::UnexpectedValueField);
+}
+
+TEST(StopEvent, ExitedNormallyHasNoFrameOrThread) {
+    auto event = parse_event(R"(*stopped,reason="exited-normally")");
+
+    ASSERT_TRUE(event);
+    EXPECT_EQ(event->reason, "exited-normally");
+    EXPECT_FALSE(event->frame);
+    EXPECT_EQ(event->thread_id, std::nullopt);
+    EXPECT_EQ(event->exit_code, std::nullopt);
+}
+
+TEST(StopEvent, ExitCodeIsReadAsOctal) {
+    auto event = parse_event(R"(*stopped,reason="exited",exit-code="012")");
+
+    ASSERT_TRUE(event);
+    EXPECT_EQ(event->exit_code, 10);
+}
+
+TEST(StopEvent, ReadsWatchpointTrigger) {
+    auto event = parse_event(
+        R"(*stopped,reason="watchpoint-trigger",wpt={number="2",exp="total"},value={old="1",new="2"},frame={addr="0x0000555555555123",func="main",args=[]},thread-id="1",stopped-threads="all",core="3")"
+    );
+
+    ASSERT_TRUE(event);
+    ASSERT_TRUE(event->watchpoint);
+    EXPECT_EQ(event->watchpoint->number, 2);
+    EXPECT_EQ(event->watchpoint->exp, "total");
+    EXPECT_EQ(event->watchpoint->old_value, "1");
+    EXPECT_EQ(event->watchpoint->new_value, "2");
+    EXPECT_EQ(event->watchpoint->value, std::nullopt);
+}
+
+TEST(StopEvent, ReadsReadWatchpointTrigger) {
+    auto event = parse_event(
+        R"(*stopped,reason="read-watchpoint-trigger",hw-rwpt={number="3",exp="total"},value={value="5"},frame={addr="0x0000555555555123",func="main",args=[]},thread-id="1",stopped-threads="all",core="3")"
+    );
+
+    ASSERT_TRUE(event);
+    ASSERT_TRUE(event->watchpoint);
+    EXPECT_EQ(event->watchpoint->number, 3);
+    EXPECT_EQ(event->watchpoint->value, "5");
+    EXPECT_EQ(event->watchpoint->old_value, std::nullopt);
+}
+
+TEST(StopEvent, ReadsWatchpointScope) {
+    auto event = parse_event(
+        R"(*stopped,reason="watchpoint-scope",wpnum="2",frame={addr="0x0000555555555123",func="main",args=[]},thread-id="1",stopped-threads="all",core="3")"
+    );
+
+    ASSERT_TRUE(event);
+    EXPECT_EQ(event->wpnum, 2);
+    EXPECT_FALSE(event->watchpoint);
+}
+
+TEST(StopEvent, ReadsFunctionFinished) {
+    auto event = parse_event(
+        R"(*stopped,reason="function-finished",frame={addr="0x000055555555513b",func="main",args=[]},gdb-result-var="$1",return-value="0x55555555600b \"hi\"",thread-id="1",stopped-threads="all",core="3")"
+    );
+
+    ASSERT_TRUE(event);
+    EXPECT_EQ(event->gdb_result_var, "$1");
+    EXPECT_EQ(event->return_value, R"(0x55555555600b "hi")");
+}
+
+TEST(StopEvent, ReadsSignalReceived) {
+    auto event = parse_event(
+        R"(*stopped,reason="signal-received",signal-name="SIGSEGV",signal-meaning="Segmentation fault",frame={addr="0x0000555555555123",func="main",args=[]},thread-id="1",stopped-threads="all",core="3")"
+    );
+
+    ASSERT_TRUE(event);
+    EXPECT_EQ(event->signal_name, "SIGSEGV");
+    EXPECT_EQ(event->signal_meaning, "Segmentation fault");
+}

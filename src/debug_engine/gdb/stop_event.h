@@ -35,6 +35,8 @@ struct WatchpointHit {
     std::optional<std::string> old_value;
     std::optional<std::string> new_value;
     std::optional<std::string> value;
+
+    [[nodiscard]] static Result<WatchpointHit> from(const mi::Value& wpt, const mi::Value* value);
 };
 
 struct StopEvent {
@@ -64,6 +66,8 @@ struct StopEvent {
     std::optional<std::string> new_exec;
     std::optional<std::string> syscall_name;
     std::optional<int> syscall_number;
+
+    [[nodiscard]] static Result<StopEvent> from(const mi::Value& v);
 };
 
 struct FrameKey {
@@ -71,7 +75,9 @@ struct FrameKey {
     size_t depth;               // -stack-info-depth
     std::string func;
     std::string fullname;       // file path from the *stopped msg
-    
+
+    [[nodiscard]] static Result<FrameKey> from(const StopEvent& event, size_t depth);
+
     auto operator<=>(const FrameKey&) const = default;
 };
 
