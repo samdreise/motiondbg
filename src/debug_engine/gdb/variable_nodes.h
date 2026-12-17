@@ -44,7 +44,7 @@ enum class Scope : uint_fast8_t {
  * Constructed from a Value::Tuple we parsed from gdb's response to either the -var-create or 
  * -var-list-children command (Both commands respectively correspond to whether it is a child or
  * top level "root" variable we create - though this is handled by the callback functions found
- * in var_handler.h)
+ * in var_tracker.h)
  *
  */
 struct VNode {
@@ -119,8 +119,8 @@ public:
         return &it->second;
     }
 
-    const std::vector<std::string>& root_names() const { return root_k_; }
-
+    const std::vector<std::string>& root_keys() const { return root_k_; }
+    const std::vector<std::string>& arg_keys() const { return arg_k_; }
     void print(std::ostream& os) const;
 
 

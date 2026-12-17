@@ -106,9 +106,11 @@ Result<> NodeTree::add_arg(const mi::Value& v) {
 
     auto it = nodes_.find(result->name);
     if (it != nodes_.end()) return fail(ErrorKind::VNodeAlreadyExists, "Attempted to add duplicate arg VNode '{}' to tree", result->name);
-    
-    assert(result->arg == true); // should have been preset in VNode::from()
-    // Is arg only reported for bottom level variable?
+
+
+    // function should strictly be called on checked mi::Value's with the arg field 
+    // already validated to be present from stack-list-variables
+    assert(result->arg); 
 
     if (!result->exp) result->exp = result->name;
 
@@ -161,6 +163,8 @@ Result<> NodeTree::remove(VNode* vnode) {
     }
 
     if (vnode->root) std::erase(root_k_, vnode->name);
+
+    if (vnode->arg) std::erase(arg_k_, vnode->name);
 
     nodes_.erase(name);
 
