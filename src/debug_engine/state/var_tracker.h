@@ -5,6 +5,7 @@
 #include "debug_engine/gdb/variable_nodes.h"
 #include "handler.h"
 #include "shared/error.h"
+#include <iostream>
 
 
 namespace mdbg {
