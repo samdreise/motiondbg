@@ -16,10 +16,24 @@ int foo(int first, int second) {
 
 }
 
-int main() {
-    { int shadowed_variable = 5; }
+struct BigThing {
+    std::string thing_string;
+    size_t number;
+};
 
-    { int shadowed_variable = 5; }
+int main() {
+
+    BigThing thing = {
+        .thing_string = "Hello",
+        .number = 55
+    };
+
+    {   
+        int same_named_var = 5; 
+        thing.number = 23;
+    }
+
+    { int same_named_var = 5; }
 
     int main_first = foo(3, 4);
     int main_second = foo(6, 7);
