@@ -118,6 +118,7 @@ void Interface::dispatch(const mi::Response& response) {
             log_.log_header(std::format("{} !! RESPONSE ERROR !!", ansi::bright_red), "{}{}{}{}",
                             ansi::red, ansi::underline, response.get_line(), ansi::reset);
         } else {
+            log_.seperator();
             log_.log_header(std::format("{}RESULT CLASS", ansi::bright_green), "{}", response.get_line());
             print = true;
         }
@@ -275,8 +276,6 @@ Result<> Interface::on_stack_depth_listed(const mi::Response& response) {
     for (auto& handler : handlers_) {
         handler->on_stopped();
     }
-
-    pump_until_idle();
 
     return {};
     
