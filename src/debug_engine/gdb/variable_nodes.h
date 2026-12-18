@@ -60,12 +60,8 @@ struct VNode {
     bool frozen   = false;  // gdb only sends frozen="1" when true with -var-set-frozen
     bool has_more = false;
 
-
-
-    Scope scope = Scope::InScope;
     bool root = false;
-    
-    bool arg = false;
+
 
     VNode* parent = nullptr;
     std::vector<VNode*> children;      // filled by calling VNodeTree::add() on all corresponding children
@@ -90,16 +86,34 @@ struct VNode {
     void print(std::ostream& os, size_t indent = 0) const;
 
     
+};
 
+struct VRoot {
+
+    enum class Shadowed : uint8_t { Not, Inner, Outer };
+    VNode *vnode = nullptr;
+
+    std::string display_name;
+
+    Scope scope = Scope::InScope;
+    Shadowed shadowed = Shadowed::Not;
+
+    bool arg = false;
+
+    bool in_scope() { return scope == Scope::InScope; }
+    bool is_shadowed() { return shadowed == Shadowed::Not; }
 
 };
 
-using NodeMap = std::unordered_map<std::string, VNode, string_view_hash, std::equal_to<>>;
 
+using NodeMap = std::unordered_map<std::string, VNode, string_view_hash, std::equal_to<>>;
+using RootMap = std::unordered_map<std::string, VRoot, string_view_hash, std::equal_to<>>;
+
+// roots_ map local / visible variable, by it's actual variable name [exp] onto it's display info + associated VNode (Maps onto a VRoot)
+// Bottom layer VNode has the associated flag "root"
 class NodeTree {
 public:
     Result<> add_root(const mi::Value& v);
-    Result<> add_arg(const mi::Value& v);
     Result<> add_child(VNode* parent, const mi::Value& c);
     Result<> remove(VNode* vnode);
 
@@ -119,15 +133,12 @@ public:
         return &it->second;
     }
 
-    const std::vector<std::string>& root_keys() const { return root_k_; }
-    const std::vector<std::string>& arg_keys() const { return arg_k_; }
     void print(std::ostream& os) const;
 
 
 private:
-    std::vector<std::string> arg_k_;
-    std::vector<std::string> root_k_;     // names of top level variable root VNode's
-    NodeMap nodes_;                     // houses all variables in flat storage
+    RootMap roots_;                     // house all root variables / symbols       >>    maps 'DebugProgramVarNameInstance' onto a VRoot (which then has a ptr to it's values in the CREATED VNode)
+    NodeMap nodes_;                     // houses all variables in flat storage     >>    maps 'varX' onto a VNode
 };
 
 }
