@@ -3,6 +3,7 @@
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "debug_engine/gdb/variable_nodes.h"
 #include "shared/error.h"
+#include "shared/logging.h"
 #include "utils/trace.h"
 #include "utils/string_helpers.h"
 
@@ -36,6 +37,12 @@ void VarTracker::get_stack_variables() {
 }
 
 void VarTracker::on_stopped() {
+    std::println("{}{}STOPPED ON LINE: {}{}", ansi::bright_magenta, ansi::bold, gdb_.stop_event().value().frame.value().line.value(), ansi::reset);
+
+    std::println("{}PROGRAM STOPPED: CURRENT STACK VARIABLES:", ansi::bright_yellow);
+    stack_variables().print(std::cout);
+    std::println("{}", ansi::reset);
+
     get_var_updates();          // delete any out of scope variables
     get_stack_variables();
     // CHECK FOR CHANGES IN CURRENT VAR LIST
@@ -65,8 +72,9 @@ Result<> VarTracker::on_variables_listed(const mi::Response& listed_variables) {
     if (!variable_list || !variable_list->is_list())
         return fail(ErrorKind::UnexpectedValueField, "-stack-list-variables reply has no 'variables' list");
 
+    std::println("GOT LISTED VARIABLES:");
     listed_variables.print(std::cout);
-
+    std::println("\n\n");
     // stack-list-variables --simple-values may return the following fields:
     // name=
     // type=
@@ -102,18 +110,33 @@ Result<> VarTracker::on_variables_listed(const mi::Response& listed_variables) {
         const auto var_name = var.find_string("name");
         if (!var_name) return fail(ErrorKind::UnexpectedValueField, "-stack-list-variables entry was not a string");
 
-        const auto var_arg = var.find_string("arg");
-        if (var_arg) {
-            //TODO Var is an arguement
+
+        bool duplicated = false;
+
+        for (const auto& root_key : stack_variables().root_keys()) {
+            auto root = stack_variables().find(root_key);
+            assert(root);
+
+            if (*root->exp == *var_name) {
+                std::println("\n{}Found duplicated variable {} with key {}, will not create another{}", ansi::blue, *var_name, root_key, ansi::reset);
+                
+                duplicated = true;
+            }
         }
 
-        if (const auto shadowed = var.find_string("shadowed")) {
-            
-        }
+        //const auto var_arg = var.find_string("arg");
+        //if (var_arg) {
+        //    func_name = "::" + gdb_.stop_event()->frame->func;
+        //}
+        
 
-        request_command(std::format("-var-create - * {}", *var_name), [this](const mi::Response& response) { 
-            return on_var_created(response);
-        });
+        
+        if (!duplicated) {
+            std::println("Creating variable: {}", *var_name);
+            request_command(std::format("-var-create - * {}", *var_name), [var_exp = std::string{*var_name}, this](const mi::Response& response) mutable { 
+                return on_var_created(response, std::move(var_exp));
+            });
+        }
     }
 
     log_.log("Found {} variables/args in current stack frame", variable_list->as_list()->size());
@@ -121,7 +144,7 @@ Result<> VarTracker::on_variables_listed(const mi::Response& listed_variables) {
     return {};
 }
 
-Result<> VarTracker::on_var_created(const mi::Response& response) {
+Result<> VarTracker::on_var_created(const mi::Response& response, std::string var_exp, bool is_arg, bool is_shadowed) {
     auto vnode = VNode::from(response.get());
 
     auto result = stack_variables().add_root(response.get());
@@ -132,14 +155,17 @@ Result<> VarTracker::on_var_created(const mi::Response& response) {
 
     if (!local) return fail(ErrorKind::VNodeLookupFailed, "Error adding root VNode to local's NodeTree");
 
-
     
     const std::string& name = (*local)->name;
     if ((*local)->dynamic) set_var_update_range(name);
 
+    if (!(*local)->exp) (*local)->exp = std::move(var_exp); // assign expression if not exist
+
     log_.log("Var created: {}", name);
     if (has_children(*local)) request_children(*local);
 
+    std::println("CREATED VAR:");
+    (*local)->print(std::cout);
 
     return {};
 }
@@ -214,6 +240,10 @@ Result<> VarTracker::on_var_update(const mi::Response& response) {
     if (!changelist || !changelist->is_list())
         return fail(ErrorKind::UnexpectedValueField, "-var-update reply has no 'changelist' list, responded: {}", response.get_line());
 
+    std::println("{}CHANGELIST:", ansi::bright_blue);
+    response.print(std::cout);
+    std::println("{}", ansi::reset);
+
     for (const mi::Value& change : *changelist->as_list()) {
         auto name = change.find_string("name");
         if (!name) return fail(ErrorKind::UnexpectedValueField, "-var-update did not provide needed field 'name', responded: {}", response.get_line());
@@ -238,13 +268,14 @@ Result<> VarTracker::on_var_update(const mi::Response& response) {
             }
 
             if (*scope == Scope::OutOfScope) {
-
+                std::println("name={} exp={} went out of scope, removing...\n\n\n\n", vnode->name, *vnode->exp);
                 request_command(std::format("-var-delete {}", vnode->name), nullptr);
                 auto rm = stack_variables().remove(vnode);
                 if (!rm) return add_fail_context(rm, "Could not remove '{}' on stack frame exit", *name);
+                continue;
+
             }
 
-            vnode->scope = *scope;
         }
 
         if (auto updated_value = change.find_string("value")) {

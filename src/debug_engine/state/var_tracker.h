@@ -43,18 +43,19 @@ public:
 
 
     Result<> on_variables_listed(const mi::Response& response);
-    Result<> on_var_created(const mi::Response& response);
+    Result<> on_var_created(const mi::Response& response, std::string var_exp, bool is_arg = false, bool is_shadowed = false);
     Result<> on_var_update(const mi::Response& response);
     Result<> on_children_listed(const mi::Response& response, VNode* parent);
 
     void print() { stack_variables().print(std::cout); }
-    NodeTree& stack_variables() { return gdb_.locals; }
+    NodeTree& stack_variables() { return gdb_.stack_variables; }
 private:
     bool flag = true;
     StatusLogger log_;
 
     void request_children(VNode* vnode, std::optional<std::string_view> name = std::nullopt);
     void set_var_update_range(const std::string& name); // call for all dynamic varobj
+    
 
 };
 

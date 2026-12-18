@@ -21,6 +21,12 @@ int main() {
     gdb.request_exec_command("-exec-next");
     gdb.pump_until_idle();
 
+    gdb.request_exec_command("-exec-next"); // line 25
+    gdb.pump_until_idle();
+
+    gdb.request_exec_command("-exec-next");
+    gdb.pump_until_idle();
+
 
     return 0;
 }

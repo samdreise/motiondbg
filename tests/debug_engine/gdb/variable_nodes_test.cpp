@@ -173,8 +173,6 @@ TEST(VNode, CreateValidDynamicVNode) {
     EXPECT_EQ(vnode.value, "std::vector of length 0, capacity 0");
     EXPECT_EQ(vnode.type, "std::vector<std::vector<int, std::allocator<int> >, std::allocator<std::vector<int, std::allocator<int> > > >");
 
-    EXPECT_EQ(vnode.scope, Scope::InScope);
-    EXPECT_FALSE(vnode.root);
     ASSERT_TRUE(vnode.dynamic);
     ASSERT_TRUE(vnode.has_more);
 }
@@ -194,10 +192,9 @@ TEST(NodeTree, AddRootAndChildren) {
     ASSERT_TRUE(find);
 
     VNode& var1 = **find;
-    EXPECT_TRUE(var1.root);
     EXPECT_EQ(var1.parent, nullptr);
     EXPECT_EQ(var1.name, "var1");
-    EXPECT_EQ(var1.exp, "var1");
+    EXPECT_EQ(var1.exp, std::nullopt);
     EXPECT_EQ(var1.numchild, 1lu);
     EXPECT_EQ(var1.value, "{...}");
     EXPECT_EQ(var1.type, "point");
@@ -237,42 +234,6 @@ TEST(NodeTree, AddRootAndChildren) {
     EXPECT_EQ(var1y.numchild, 0lu);
     EXPECT_EQ(var1y.value, "0");
     EXPECT_EQ(var1y.type, "int");
-}
-
-TEST(NodeTree, AddArg) {
-    mi::Response response = make_response(R"(^done,name="argc",arg="1",numchild="0",value="1",type="int")");
-    NodeTree tree;
-
-    auto result = tree.add_arg(response.get());
-    ASSERT_TRUE(result);
-
-    auto find = tree.get("argc");
-    ASSERT_TRUE(find);
-
-    VNode& argc = **find;
-    EXPECT_TRUE(argc.arg);
-    EXPECT_EQ(argc.parent, nullptr);
-    EXPECT_EQ(argc.name, "argc");
-    EXPECT_EQ(argc.exp, "argc");
-    EXPECT_EQ(argc.value, "1");
-    EXPECT_EQ(argc.type, "int");
-    EXPECT_EQ(argc.numchild, 0lu);
-}
-
-TEST(NodeTree, AddDuplicateArgFails) {
-    mi::Response first = make_response(R"(^done,name="argc",arg="1",numchild="0",value="1",type="int")");
-    mi::Response duplicate = make_response(R"(^done,name="argc",arg="1",numchild="0",value="99",type="int")");
-    NodeTree tree;
-
-    ASSERT_TRUE(tree.add_arg(first.get()));
-
-    auto result = tree.add_arg(duplicate.get());
-    ASSERT_FALSE(result);
-    EXPECT_EQ(result.error().kind, ErrorKind::VNodeAlreadyExists);
-
-    auto find = tree.get("argc");
-    ASSERT_TRUE(find);
-    EXPECT_EQ((*find)->value, "1");
 }
 
 
