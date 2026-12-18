@@ -93,7 +93,7 @@ struct VRoot {
     enum class Shadowed : uint8_t { Not, Inner, Outer };
     VNode *vnode = nullptr;
 
-    std::string display_name;
+    std::string symbol_name;
 
     Scope scope = Scope::InScope;
     Shadowed shadowed = Shadowed::Not;
@@ -111,10 +111,11 @@ using RootMap = std::unordered_map<std::string, VRoot, string_view_hash, std::eq
 
 // roots_ map local / visible variable, by it's actual variable name [exp] onto it's display info + associated VNode (Maps onto a VRoot)
 // Bottom layer VNode has the associated flag "root"
-class NodeTree {
+class VTree {
 public:
-    Result<> add_root(const mi::Value& v);
-    Result<> add_child(VNode* parent, const mi::Value& c);
+    Result<> add_vroot(VRoot& vroot);
+    Result<> emplace_vnode_onto_vroot(const mi::Value& v, const std::string_view vnode_symbol_name);
+    Result<> add_child_vnode(VNode* parent, const mi::Value& c);
     Result<> remove(VNode* vnode);
 
     Result<VNode*> get(std::string_view key) { // expect variable to exist

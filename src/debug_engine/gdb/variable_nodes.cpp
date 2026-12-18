@@ -74,7 +74,17 @@ Result<VNode> VNode::from(const mi::Value& v) {
     return vnode;
 }
 
-Result<> NodeTree::add_root(const mi::Value& v) {
+Result<> VTree::add_vroot(VRoot& vroot) {
+    assert(roots_.find(vroot.symbol_name) == roots_.end());
+
+    std::string symbol_name = vroot.symbol_name;
+
+    roots_.emplace(std::move(symbol_name), std::move(vroot));
+
+
+}
+
+Result<> VTree::emplace_vnode_onto_vroot(const mi::Value& v, const std::string_view vnode_symbol_name) {
     auto result = VNode::from(v);
 
     if (!result) return add_fail_context(result, "Root variable could not be created");
@@ -92,25 +102,8 @@ Result<> NodeTree::add_root(const mi::Value& v) {
     return {};
 }
 
-Result<> NodeTree::add_arg(const mi::Value& v) {
-    auto result = VNode::from(v);
 
-    if (!result) return add_fail_context(result, "Arg vnode could not be created");
-
-    auto it = nodes_.find(result->name);
-    if (it != nodes_.end()) return fail(ErrorKind::VNodeAlreadyExists, "Attempted to add duplicate arg VNode '{}' to tree", result->name);
-
-
-    // function should strictly be called on checked mi::Value's with the arg field 
-    // already validated to be present from stack-list-variables
-
-    std::string name = result->name;
-    nodes_.emplace(std::move(name), std::move(*result));
-    
-    return {};
-}
-
-Result<> NodeTree::add_child(VNode* parent, const mi::Value& c) {
+Result<> VTree::add_child_vnode(VNode* parent, const mi::Value& c) {
     // conditions should have all been verified before function call
     assert(parent);
     assert(c.find_string("name"));
@@ -134,7 +127,7 @@ Result<> NodeTree::add_child(VNode* parent, const mi::Value& c) {
     return {};
 }
 
-Result<> NodeTree::remove(VNode* vnode) {
+Result<> VTree::remove(VNode* vnode) {
 
     assert(nodes_.find(vnode->name) != nodes_.end()); // should be impossible state, have done plenty of checking elsewhere
 
@@ -180,7 +173,7 @@ void VNode::print(std::ostream& os, size_t indent) const {
     os << pad << "}\n";
 }
 
-void NodeTree::print(std::ostream& os) const {
+void VTree::print(std::ostream& os) const {
     //for (const std::string& name : root_k_) {
     //    auto it = nodes_.find(name);
     //    if (it != nodes_.end()) it->second.print(os);

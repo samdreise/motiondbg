@@ -10,6 +10,8 @@
 #include <cassert>
 #include "utils/location_format_helper.h"
 
+
+
 /**
  * @file error.h
  * @brief - error handling for the whole project. Any function which may have a non-critical but
@@ -46,34 +48,51 @@
 
 
 enum class ErrorKind : int_fast8_t {
+
     BadMiLine,              // gdb's mi line did not parse as expected meaning a record could not be created (empty, broken mi grammar etc)
     ReadBadField,           // text inside a given field could not be processed further (could not unescape, could not convert to number etc)
     UnexpectedValueField,   // line parsed syntactically fine but parsed contents did not map to what we expected (wrong type, missing field)
-    VNodeLookupFailed,      // couldn't find a VNode in our own VNodeTree (bad NodeID or unknown name etc)
-    VNodeAlreadyExists,     // tried to add a VNode whose name is already in the VNodeTree
+
+    VRootLookupFailed,      // couldn't find a VRoot in our own VTree's roots_ map ( unkown name, already deleted? )
+    VRootAlreadyExists,     // tried to add a VRoot whose name is already in the VTree's roots_ map
+    VNodeLookupFailed,      // couldn't find a VNode in our own VTree nodes_ map (unknown name, already deleted? etc)
+    VNodeAlreadyExists,     // tried to add a VNode whose name is already in the VTree's nodes_ map
 
     UnexpectedResultClass,  // eg got something other than ^running for -exec-run
+    GdbRuntime,             // tried to start gdb when it already has an existing child process
+    GdbPipe,                // had an issue with pipe[s] to/from gdb
+    GdbCommandFailed,       // gdb replied ^error to a command sent 
 
-    GdbRuntime, // tried to start gdb when it already has an existing child process
-    GdbPipe,    // had an issue with pipe[s] to/from gdb
-    GdbCommandFailed,   // gdb replied ^error to a command sent 
 };
 
+
+
 namespace {
+
 constexpr std::string_view get_error_kind_as_string(ErrorKind kind) {
+
     switch (kind) {
+
         case ErrorKind::BadMiLine:              return "BadMiLine";
         case ErrorKind::ReadBadField:           return "ReadBadField";
         case ErrorKind::UnexpectedValueField:   return "UnexpectedValueField";
+
+        case ErrorKind::VRootLookupFailed:      return "VRootLookupFailed";
+        case ErrorKind::VRootAlreadyExists:     return "VRootAlreadyExists";
         case ErrorKind::VNodeLookupFailed:      return "VNodeLookupFailed";
         case ErrorKind::VNodeAlreadyExists:     return "VNodeAlreadyExists";
+
         case ErrorKind::UnexpectedResultClass:  return "UnexpectedResultClass";
         case ErrorKind::GdbRuntime:             return "GdbRuntime";
         case ErrorKind::GdbPipe:                return "GdbPipe";
         case ErrorKind::GdbCommandFailed:       return "GdbCommandFailed";
+
     }
+
     return "Unknown";
+
 }
+
 }
 
 
