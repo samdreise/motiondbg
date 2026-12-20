@@ -42,33 +42,12 @@ inline bool consume_char(std::string_view& sv, const char c) { // peaks front ch
     return false;
 }
 
-inline bool consume_key(std::string_view& sv, const std::string_view key) {
-    if (sv.starts_with(key)) {
-        sv.remove_prefix(key.size());
-        return true;
-    }
-    return false;
-
-}
-
 inline bool find_and_consume_char(std::string_view& sv, const char c) {
     size_t n = sv.find(c);
     if (n != std::string_view::npos) {
         sv.remove_prefix(n + 1);
         return true;
     }
-    return false;
-}
-
-inline bool peek_next_char(std::string_view& sv, const char c) {
-    return sv.front() == c;
-}
-
-inline bool peek_next_char(std::string_view& sv, const std::string_view chars) {
-    for (const char c : chars) {
-        if (sv.front() == c) return true;
-    }
-
     return false;
 }
 
