@@ -20,7 +20,7 @@ public:
        
 
 private:
-    CallStack& stack() { return gdb_.frames; }
+    CallStack& stack() { return gdb_.stack; }
 
     Result<> on_frame_keys_listed(const mi::Response& response);
     

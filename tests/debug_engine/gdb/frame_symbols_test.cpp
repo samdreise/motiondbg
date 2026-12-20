@@ -59,7 +59,7 @@ constexpr std::string_view STOP_IN_DEPTH3_FROM_DEPTH1 =
     R"MI(^done,depth="3",frames=[{level="0",func="depth3(bool)",stack="0x7fffffffd910",code="0x0000555555555119",inline_frame="0"},{level="1",func="depth1(bool)",stack="0x7fffffffd930",code="0x0000555555555151",inline_frame="0"},{level="2",func="main()",stack="0x7fffffffd940",code="0x000055555555517a",inline_frame="0"}])MI";
 
 
-Result<StackFrames> update_stack(CallStack& stack, std::string_view line, uint32_t thread_id = 1) {
+Result<std::vector<StackFrame>> update_stack(CallStack& stack, std::string_view line, uint32_t thread_id = 1) {
     mi::Response response{ mi::Record::from(std::string{ line }).value() };
     return stack.update(response.get(), thread_id);
 }
@@ -366,7 +366,7 @@ TEST(CallStack, FirstUpdateAddsEveryFrameAsNew) {
 
     ASSERT_TRUE(removed);
     EXPECT_TRUE(removed->empty());
-    EXPECT_EQ(stack.kept(), 0u);
+    EXPECT_EQ(stack.persistent(), 0u);
 
     ASSERT_EQ(stack.frames().size(), 2u);
     EXPECT_EQ(stack.frames()[0].first.func, "main()");
@@ -392,7 +392,7 @@ TEST(CallStack, KeepsMatchingFramesAndAddsDeeperOnes) {
 
     ASSERT_TRUE(removed);
     EXPECT_TRUE(removed->empty());
-    EXPECT_EQ(stack.kept(), 2u);
+    EXPECT_EQ(stack.persistent(), 2u);
 
     ASSERT_EQ(stack.frames().size(), 3u);
     EXPECT_EQ(stack.frames()[2].first.func, "depth2(bool)");
@@ -405,7 +405,7 @@ TEST(CallStack, SameStopTwiceKeepsEveryFrame) {
 
     ASSERT_TRUE(removed);
     EXPECT_TRUE(removed->empty());
-    EXPECT_EQ(stack.kept(), 3u);
+    EXPECT_EQ(stack.persistent(), 3u);
     EXPECT_EQ(stack.frames().size(), 3u);
 }
 
@@ -416,7 +416,7 @@ TEST(CallStack, RecursiveCallAddsNewFrameForSameFunction) {
 
     ASSERT_TRUE(removed);
     EXPECT_TRUE(removed->empty());
-    EXPECT_EQ(stack.kept(), 4u);
+    EXPECT_EQ(stack.persistent(), 4u);
 
     ASSERT_EQ(stack.frames().size(), 5u);
     EXPECT_EQ(stack.frames()[3].first.func, "depth3(bool)");
@@ -431,7 +431,7 @@ TEST(CallStack, CutsOffReturnedFramesAndRebuilds) {
     auto removed = update_stack(stack, STOP_IN_DEPTH3_FROM_DEPTH1);
 
     ASSERT_TRUE(removed);
-    EXPECT_EQ(stack.kept(), 2u);
+    EXPECT_EQ(stack.persistent(), 2u);
 
     ASSERT_EQ(removed->size(), 3u);
     EXPECT_EQ((*removed)[0].first.func, "depth2(bool)");
@@ -450,7 +450,7 @@ TEST(CallStack, NewFrameAtReturnedFramesAddressIsNotKept) {
     auto removed = update_stack(stack, STOP_IN_DEPTH3_FROM_DEPTH1);
 
     ASSERT_TRUE(removed);
-    EXPECT_EQ(stack.kept(), 2u);
+    EXPECT_EQ(stack.persistent(), 2u);
 
     ASSERT_EQ(removed->size(), 1u);
     ASSERT_EQ(stack.frames().size(), 3u);
@@ -486,7 +486,7 @@ TEST(CallStack, FailedUpdateLeavesStackUnchanged) {
 
     ASSERT_FALSE(removed);
     EXPECT_EQ(removed.error().kind, ErrorKind::UnexpectedValueField);
-    EXPECT_EQ(stack.kept(), 2u);
+    EXPECT_EQ(stack.persistent(), 2u);
 
     ASSERT_EQ(stack.frames().size(), 3u);
     EXPECT_EQ(stack.frames()[0].first.func, "main()");

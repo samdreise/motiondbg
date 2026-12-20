@@ -96,7 +96,7 @@ Result<Frame> Frame::from(const mi::Value& v, uint32_t thread_id) {
 
 }
 
-Result<StackFrames> CallStack::update(const mi::Value& v, uint32_t thread_id) {
+Result<std::vector<StackFrame>> CallStack::update(const mi::Value& v, uint32_t thread_id) {
     if (!v.is_tuple()) return fail(ErrorKind::UnexpectedValueField, "CallStack must be updated from a mi::Value of mi::Value::Tuple type");
 
     auto depth                      = v.find_string("depth");   if (!depth || depth->empty())                                                   return fail(ErrorKind::UnexpectedValueField, "Missing field 'depth'");
@@ -115,14 +115,14 @@ Result<StackFrames> CallStack::update(const mi::Value& v, uint32_t thread_id) {
     }
 
     // start at depth 0 of stack[n] and match it to the frame key's read from the
-    // list frame keys gdbmi call. Break at the first non-matching key and rebuild the StackFrames
+    // list frame keys gdbmi call. Break at the first non-matching key and rebuild the stack
     // from there
     size_t n = 0;
     while (n < frames_.size() && n < frame_keys.size() && frames_[n].first == frame_keys[n]) {
         n++;
     }
 
-    StackFrames removed;
+    std::vector<StackFrame> removed;
     removed.reserve(frames_.size() - n);
     for (size_t i = n; i < frames_.size(); i++) {
         removed.emplace_back(std::move(frames_[i]));
@@ -134,9 +134,16 @@ Result<StackFrames> CallStack::update(const mi::Value& v, uint32_t thread_id) {
         frames_.emplace_back(std::move(frame_keys[i]), std::nullopt);
     }
 
-    kept_ = n;
+    persistent_ = n;
 
     return removed;
+}
+
+StackFrame* CallStack::find(const Frame::Key& key) {
+    for (auto& entry : frames_) {
+        if (entry.first == key) return &entry;
+    }
+    return nullptr;
 }
 
 

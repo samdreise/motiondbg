@@ -6,6 +6,15 @@
 
 namespace mdbg {
 
+namespace {
+
+size_t frame_level(const std::vector<StackFrame>& frames, size_t index) {
+    assert(index < frames.size());
+    return frames.size() - 1 - index;
+}
+
+}
+
 
 void FrameHandler::on_stopped() {
     request_command("-mdbg-list-frame-keys", [this](const mi::Response& response){
@@ -20,7 +29,12 @@ Result<> FrameHandler::on_frame_keys_listed(const mi::Response& response) {
     const auto& frames = stack().frames();
 
     for (size_t i = 0; i < frames.size(); i++) {
-        std::println("{} [{}] func={}, cfa={}, code={}", (i < stack().kept()) ? "kept" : "new ", i, frames[i].first.func, frames[i].first.call_frame_address, frames[i].first.start_address);
+        std::println("{} [{}] level={} func={}, cfa={}, code={}", (i < stack().persistent()) ? "persistent" : "new       ", 
+            i, 
+            frame_level(frames, i), 
+            frames[i].first.func, 
+            frames[i].first.call_frame_address, 
+            frames[i].first.start_address);
     }
     std::println("");
 

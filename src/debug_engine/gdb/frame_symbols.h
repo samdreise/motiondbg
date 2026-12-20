@@ -67,7 +67,6 @@ public:
 
     VTree vtree;
     
-
     const auto& blocks()    const   { return blocks_; }
     const auto& key()       const   { return key_; }
     const auto& info()      const   { return info_; }
@@ -80,18 +79,19 @@ private:
 
 };
 
-using StackFrames = std::vector<std::pair<Frame::Key, std::optional<Frame>>>;
+using StackFrame = std::pair<Frame::Key, std::optional<Frame>>;
 
 class CallStack {
 public:
-    Result<StackFrames> update(const mi::Value& v, uint32_t thread_id);
+    Result<std::vector<StackFrame>> update(const mi::Value& v, uint32_t thread_id);
+    StackFrame* find(const Frame::Key& key);
 
-    const StackFrames& frames() const { return frames_; }
-    size_t kept() const { return kept_; }
+    const std::vector<StackFrame>& frames() const { return frames_; }
+    size_t persistent() const { return persistent_; } // count of frames (from main() / 'root' up) that were not deleted
 
 private:
-    StackFrames frames_;
-    size_t kept_ = 0;
+    std::vector<StackFrame> frames_;
+    size_t persistent_ = 0;
 };
 
 

@@ -50,7 +50,7 @@ public:
     const std::optional<StopEvent>& stop_event() const { return stop_event_; }
 
 
-    CallStack frames;
+    CallStack stack;
 
 private:
     std::optional<StopEvent> stop_event_;
