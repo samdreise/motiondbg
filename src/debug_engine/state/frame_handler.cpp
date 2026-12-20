@@ -1,4 +1,5 @@
 #include "frame_handler.h"
+#include <format>
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "shared/error.h"
 
@@ -37,6 +38,36 @@ Result<> FrameHandler::on_frame_keys_listed(const mi::Response& response) {
             frames[i].first.start_address);
     }
     std::println("");
+
+    for (size_t i = stack().persistent(); i < frames.size(); i++) {
+        request_frame_blocks(frames[i].first, frame_level(frames, i));
+    }
+
+    return {};
+}
+
+void FrameHandler::request_frame_blocks(const Frame::Key& key, size_t level) {
+    request_command(std::format("-mdbg-list-frame-blocks --thread {} --frame {}", key.thread_id, level), [this, key](const mi::Response& response) {
+        return on_frame_blocks_listed(response, key);
+    });
+}
+
+Result<> FrameHandler::on_frame_blocks_listed(const mi::Response& response, const Frame::Key& key) {
+    StackFrame* entry = stack().find(key);  if (!entry) return {};
+
+    auto frame = Frame::from(response.get(), key.thread_id);    if (!frame) return add_fail_context(frame, "Could not read blocks for frame '{}'", key.func);
+
+    if (frame->key() != key) return fail(ErrorKind::UnexpectedValueField, "Func '{}' (cfa={}) doe not match (cfa={})", key.func, key.call_frame_address, frame->key().call_frame_address);
+
+
+    size_t symbol_count = 0;
+    for (const auto& block : frame->blocks()) {
+        symbol_count += block.symbols.size();
+    }
+
+    std::println("loaded func={}, cfa={}, blocks={}, symbols={}", key.func, key.call_frame_address, frame->blocks().size(), symbol_count);
+
+    entry->second = std::move(*frame);
 
     return {};
 }

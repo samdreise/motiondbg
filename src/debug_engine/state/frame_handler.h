@@ -23,7 +23,10 @@ private:
     CallStack& stack() { return gdb_.stack; }
 
     Result<> on_frame_keys_listed(const mi::Response& response);
-    
+
+    void request_frame_blocks(const Frame::Key& key, size_t level);
+    Result<> on_frame_blocks_listed(const mi::Response& response, const Frame::Key& key);
+
 };
 
 
