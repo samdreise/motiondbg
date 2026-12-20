@@ -5,21 +5,28 @@
 
 namespace mdbg {
 
-Result<Frame> Frame::from(const mi::Value& v, uint32_t thread_id) {
-    if (!v.is_tuple()) return fail(ErrorKind::UnexpectedValueField, "Frame must be created from a mi::Value of mi::Value::Tuple type");
-
-    Frame frame;
+Result<Frame::Key> Frame::Key::from(const mi::Value& v, uint32_t thread_id) {
+    if (!v.is_tuple()) return fail(ErrorKind::UnexpectedValueField, "Frame::Key must be created from a mi::Value of mi::Value::Tuple type");
 
     auto stack          = v.find_string("stack");           if (!stack || stack->empty())               return fail(ErrorKind::UnexpectedValueField, "Missing field 'stack'");
     auto code           = v.find_string("code");            if (!code || code->empty())                 return fail(ErrorKind::UnexpectedValueField, "Missing field 'code'");
     auto inline_frame   = v.find_string("inline_frame");    if (!inline_frame || inline_frame->empty()) return fail(ErrorKind::UnexpectedValueField, "Missing field 'inline_frame'");
 
-    frame.key_ = Frame::Key{
+    return Frame::Key{
         .call_frame_address = std::string{*stack},
         .start_address = std::string{*code},
         .thread_id = thread_id,
         .inline_frame = (*inline_frame == "1"),
     };
+}
+
+Result<Frame> Frame::from(const mi::Value& v, uint32_t thread_id) {
+    if (!v.is_tuple()) return fail(ErrorKind::UnexpectedValueField, "Frame must be created from a mi::Value of mi::Value::Tuple type");
+
+    Frame frame;
+
+    auto key = Frame::Key::from(v, thread_id);  if (!key) return add_fail_context(key, "Bad frame key");
+    frame.key_ = *key;
 
     // TODO
     //auto func           = v.find_string("func");            if (!func || func->empty())                 return fail(ErrorKind::UnexpectedValueField, "Missing field 'func'");

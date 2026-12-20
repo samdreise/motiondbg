@@ -204,10 +204,11 @@ void Interface::on_stopped(const mi::Response& response) {
     const auto& frame = stop_event_.value().frame;
 
 
-    std::print(log_.os(), "StopFrame:\nframe->file={}\nframe->func={}\nthread-id={}\n", frame->file.value_or("??"), frame->func, *stop_event_->thread_id);
-
 
     target_running_ = false;
+    request_command("-stack-info-depth", [this](const mi::Response& response){
+        return on_depth_listed(response);
+    });
 
 }
 

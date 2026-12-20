@@ -35,6 +35,8 @@ public:
         uint32_t thread_id;
         bool inline_frame = false;
 
+        static Result<Key> from(const mi::Value& v, uint32_t thread_id);
+
         auto operator<=>(const Frame::Key&) const = default;
     };
 

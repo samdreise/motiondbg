@@ -71,7 +71,7 @@ private:
 
     // callback commands
     Result<> on_exec_confirmation(const mi::Response& response);
-    void on_frame_key_created();
+    Result<> on_depth_listed(const mi::Response& response);
 
     std::vector<Pending> send_queue_; // dumped on send_commands()
 
