@@ -1,50 +1,44 @@
 #include <iostream>
-#include <vector>
 
-int foo(int first, int second) {
+int pong(int pong_in);
+int ping(int ping_in); 
+    
 
-    std::cout << "Entered function 'foo'\n";
-    { 
-        std::cout << "Within shadowed scope\n";
-        int first = first; 
-    }
-    std::cout << "Scope exited\n";
 
-    int retval = first + second;
-
-    return retval;
-
-}
-
-struct BigThing {
-    std::string thing_string;
-    size_t number;
-};
 
 int main() {
 
-    BigThing thing = {
-        .thing_string = "Hello",
-        .number = 55
-    };
-
-    {   
-        int same_named_var = 5; 
-        thing.number = 23;
-    }
-
-    { int same_named_var = 5; }
-
-    int main_first = foo(3, 4);
-    int main_second = foo(6, 7);
-
+    int num = 10;
     {
-        int main_first = foo(8, 9);
+        int num = 5;
+        {
+            int num = 0;
+        }
     }
+    pong(num);
+
     return 0;
 
 }
 
 
+int pong(int pong_in) {
+    std::cout << "Pong in = " << pong_in << "\n";
+    if (--pong_in <= 0) return 0;
+
+    return ping(pong_in);
+}
+int ping(int ping_in) {
+    std::cout << "Ping in = " << ping_in << "\n";
+    if (--ping_in <= 0) return 0;
+
+    return pong(ping_in);
+}
+
+// ^done,func="pong(int)",linkage="_Z4pongi",level="0",frame_stack="0x7fffffffdcd0",frame_code="0x0000555555555169",pc="0x555555555174",variables=[{name="pong_in",type="int",line="19",depth="0",arg="1",block_start="0x555555555169",block_end="0x5555555551d5",addr="0x7fffffffdcbc"}] 
+//
+//
+//
+//
 
 

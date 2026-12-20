@@ -10,5 +10,7 @@ gdb -q --interpreter=mi3 \
     -iex "set confirm off" \
     -iex "set pagination off" \
     -iex "set mi-async on" \
-    --args target
+    -iex "python gdb.execute_mi('-enable-pretty-printing')" \
+    -iex "source /home/sjd/Projects/motiondbg/src/py_scripts/mi_frame_symbols.py" \
+    --args target \
 

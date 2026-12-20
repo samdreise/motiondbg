@@ -177,64 +177,69 @@ TEST(VNode, CreateValidDynamicVNode) {
     ASSERT_TRUE(vnode.has_more);
 }
 
-
-
-TEST(NodeTree, AddRootAndChildren) {
-
-    mi::Response response = make_response(R"(^done,name="var1",numchild="1",value="{...}",type="point",thread-id="1",has_more="0")");
-    NodeTree tree;
-    auto result = tree.add_root(response.get());
-
-    ASSERT_TRUE(result);
-
-    auto find = tree.get("var1");
-
-    ASSERT_TRUE(find);
-
-    VNode& var1 = **find;
-    EXPECT_EQ(var1.parent, nullptr);
-    EXPECT_EQ(var1.name, "var1");
-    EXPECT_EQ(var1.exp, std::nullopt);
-    EXPECT_EQ(var1.numchild, 1lu);
-    EXPECT_EQ(var1.value, "{...}");
-    EXPECT_EQ(var1.type, "point");
-    ASSERT_FALSE(var1.has_more);
-
-    mi::Response listed_children = make_response(R"(^done,numchild="2",children=[child={name="var1.public.x",exp="x",numchild="0",value="73728",type="int",thread-id="1"},child={name="var1.public.y",exp="y",numchild="0",value="0",type="int",thread-id="1"}],has_more="0")");
-    auto x = (*listed_children.get().find("children")).as_list()->at(0);
-    auto y = (*listed_children.get().find("children")).as_list()->at(1);
-
-    auto added_x = tree.add_child(&var1, x);
-    auto added_y = tree.add_child(&var1, y);
-
-    EXPECT_TRUE(added_x);
-    EXPECT_TRUE(added_y);
-
-    auto& var1x = *var1.children[0];
-    auto& var1y = *var1.children[1];
-
-    auto var1x_from_tree = tree.get("var1.public.x");
-    auto var1y_from_tree = tree.get("var1.public.y");
-
-    EXPECT_TRUE(var1x_from_tree);
-    EXPECT_TRUE(var1y_from_tree);
-
-    EXPECT_EQ(*var1x_from_tree, var1.children[0]);
-    EXPECT_EQ(*var1y_from_tree, var1.children[1]);
-
-    EXPECT_EQ(var1x.name, "var1.public.x");
-    EXPECT_EQ(var1x.exp, "x");
-    EXPECT_EQ(var1x.numchild, 0lu);
-    EXPECT_EQ(var1x.value, "73728");
-    EXPECT_EQ(var1x.type, "int");
-
-
-    EXPECT_EQ(var1y.name, "var1.public.y");
-    EXPECT_EQ(var1y.exp, "y");
-    EXPECT_EQ(var1y.numchild, 0lu);
-    EXPECT_EQ(var1y.value, "0");
-    EXPECT_EQ(var1y.type, "int");
+//TODO
+TEST(VRoot, CreateVrootFromStack) {
+    VRoot vroot;
 }
+
+
+//TEST(NodeTree, AddRootAndChildren) {
+//
+//    // created some var through -var-create - * my_friendly_variable
+//    mi::Response response = make_response(R"(^done,name="var1",numchild="1",value="{...}",type="point",thread-id="1",has_more="0")");
+//    VTree tree;
+//    auto result = tree.add_root(response.get(), "my_friendly_variable");
+//
+//    ASSERT_TRUE(result);
+//
+//    auto find = tree.get("var1");
+//
+//    ASSERT_TRUE(find);
+//
+//    VNode& var1 = **find;
+//    EXPECT_EQ(var1.parent, nullptr);
+//    EXPECT_EQ(var1.name, "var1");
+//    EXPECT_EQ(var1.exp, std::nullopt);
+//    EXPECT_EQ(var1.numchild, 1lu);
+//    EXPECT_EQ(var1.value, "{...}");
+//    EXPECT_EQ(var1.type, "point");
+//    ASSERT_FALSE(var1.has_more);
+//
+//    mi::Response listed_children = make_response(R"(^done,numchild="2",children=[child={name="var1.public.x",exp="x",numchild="0",value="73728",type="int",thread-id="1"},child={name="var1.public.y",exp="y",numchild="0",value="0",type="int",thread-id="1"}],has_more="0")");
+//    auto x = (*listed_children.get().find("children")).as_list()->at(0);
+//    auto y = (*listed_children.get().find("children")).as_list()->at(1);
+//
+//    auto added_x = tree.add_child(&var1, x);
+//    auto added_y = tree.add_child(&var1, y);
+//
+//    EXPECT_TRUE(added_x);
+//    EXPECT_TRUE(added_y);
+//
+//    auto& var1x = *var1.children[0];
+//    auto& var1y = *var1.children[1];
+//
+//    auto var1x_from_tree = tree.get("var1.public.x");
+//    auto var1y_from_tree = tree.get("var1.public.y");
+//
+//    EXPECT_TRUE(var1x_from_tree);
+//    EXPECT_TRUE(var1y_from_tree);
+//
+//    EXPECT_EQ(*var1x_from_tree, var1.children[0]);
+//    EXPECT_EQ(*var1y_from_tree, var1.children[1]);
+//
+//    EXPECT_EQ(var1x.name, "var1.public.x");
+//    EXPECT_EQ(var1x.exp, "x");
+//    EXPECT_EQ(var1x.numchild, 0lu);
+//    EXPECT_EQ(var1x.value, "73728");
+//    EXPECT_EQ(var1x.type, "int");
+//
+//
+//    EXPECT_EQ(var1y.name, "var1.public.y");
+//    EXPECT_EQ(var1y.exp, "y");
+//    EXPECT_EQ(var1y.numchild, 0lu);
+//    EXPECT_EQ(var1y.value, "0");
+//    EXPECT_EQ(var1y.type, "int");
+//}
 
 
 

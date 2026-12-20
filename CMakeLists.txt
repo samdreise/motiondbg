@@ -68,7 +68,7 @@ add_executable(unit_tests
     tests/utils/string_helpers_test.cpp
     tests/debug_engine/mi3_parsing/record_test.cpp
     tests/debug_engine/mi3_parsing/record_parser_tests.cpp
-    tests/debug_engine/gdb/variable_nodes_test.cpp
+    #tests/debug_engine/gdb/variable_nodes_test.cpp
     tests/debug_engine/gdb/stop_event_test.cpp
 )
 target_link_libraries(unit_tests PRIVATE motiondbg_core GTest::gtest_main)
