@@ -27,17 +27,15 @@ TEST(MiRecord, EachTypeCharacterMapsToItsRecordType) {
 }
 
 TEST(MiRecord, TokenIsClassifiedCorrectly) {
-    Record record = make_record("12^done");
-    EXPECT_EQ(record.type, RecordType::Result);
-    EXPECT_EQ(record.token, 12u);
-    EXPECT_EQ(record.line, "12^done");
-    EXPECT_EQ(record.start(), "done");
-}
+    Record with_token = make_record("12^done");
+    EXPECT_EQ(with_token.type, RecordType::Result);
+    EXPECT_EQ(with_token.token, 12u);
+    EXPECT_EQ(with_token.line, "12^done");
+    EXPECT_EQ(with_token.start(), "done");
 
-TEST(MiRecord, NoTokenWhenNoDigits) {
-    Record record = make_record("^done");
-    EXPECT_EQ(record.token, std::nullopt);
-    EXPECT_EQ(record.start(), "done");
+    Record no_token = make_record("^done");
+    EXPECT_EQ(no_token.token, std::nullopt);
+    EXPECT_EQ(no_token.start(), "done");
 }
 
 TEST(MiRecord, GdbPromptClassifiedCorrectly) {
@@ -49,20 +47,16 @@ TEST(MiRecord, GdbPromptClassifiedCorrectly) {
     EXPECT_EQ(bare_prompt.token, std::nullopt);
 }
 
-TEST(MiRecord, LineContainingOnlyDigitsIsOther) {
-    Record record = make_record("12345");
-
-    EXPECT_EQ(record.type, RecordType::Other);
-    EXPECT_EQ(record.token, std::nullopt);
-    EXPECT_EQ(record.start(), "12345");
-}
-
 TEST(MiRecord, ProgramOutputIsOther) {
-    Record record = make_record("Hello world");
+    Record text = make_record("Hello world");
+    EXPECT_EQ(text.type, RecordType::Other);
+    EXPECT_EQ(text.token, std::nullopt);
+    EXPECT_EQ(text.start(), "Hello world");
 
-    EXPECT_EQ(record.type, RecordType::Other);
-    EXPECT_EQ(record.token, std::nullopt);
-    EXPECT_EQ(record.start(), "Hello world");
+    Record digits = make_record("12345");
+    EXPECT_EQ(digits.type, RecordType::Other);
+    EXPECT_EQ(digits.token, std::nullopt);
+    EXPECT_EQ(digits.start(), "12345");
 }
 
 TEST(MiRecord, EmptyLineFails) {
@@ -72,7 +66,7 @@ TEST(MiRecord, EmptyLineFails) {
     EXPECT_EQ(record.error().kind, ErrorKind::BadMiLine);
 }
 
-TEST(MiRecord, BodyStillValidAfterVectorGrows) {
+TEST(MiRecord, StartStillValidAfterVectorGrows) {
     std::vector<Record> records;
     records.push_back(make_record("1^done"));
     for (int i = 0; i < 100; i++) records.push_back(make_record("^running"));

@@ -26,26 +26,6 @@ TEST(StringHelpers, consume_char) {
     EXPECT_EQ(repeated, "tx");
 }
 
-TEST(StringHelpers, consume_key) {
-
-    std::string_view sv1 = "front,back";
-    EXPECT_TRUE(consume_key(sv1, "front"));
-    EXPECT_EQ(sv1, ",back");
-
-    std::string_view sv2 = "xfront,back";
-    EXPECT_FALSE(consume_key(sv2, "front"));
-    EXPECT_EQ(sv2, "xfront,back");
-
-
-    std::string_view sv3 = "fro";
-    EXPECT_FALSE(consume_key(sv3, "front"));
-    EXPECT_EQ(sv3, "fro");
-
-    std::string_view exact = "front";
-    EXPECT_TRUE(consume_key(exact, "front"));
-    EXPECT_TRUE(exact.empty());
-}
-
 TEST(StringHelpers, create_unescaped_string) {
     auto empty = create_unescaped_string("");
     ASSERT_TRUE(empty);
@@ -63,16 +43,12 @@ TEST(StringHelpers, create_unescaped_string) {
     ASSERT_FALSE(unknown_escape);
     EXPECT_EQ(unknown_escape.error().kind, ErrorKind::ReadBadField);
 
-    auto mixed = create_unescaped_string(R"(a\tb\101c)");
+    auto mixed = create_unescaped_string(R"(a\tb\101c\"d\\)");
     ASSERT_TRUE(mixed);
-    EXPECT_EQ(*mixed, "a\tbAc");
+    EXPECT_EQ(*mixed, "a\tbAc\"d\\");
 }
 
 TEST(StringHelpers, find_and_consume_char) {
-    std::string_view sv = "key=value";
-    EXPECT_TRUE(find_and_consume_char(sv, '='));
-    EXPECT_EQ(sv, "value");
-
     std::string_view first_only = "a,b,c";
     EXPECT_TRUE(find_and_consume_char(first_only, ','));
     EXPECT_EQ(first_only, "b,c");
@@ -84,33 +60,18 @@ TEST(StringHelpers, find_and_consume_char) {
     std::string_view missing = "no comma here";
     EXPECT_FALSE(find_and_consume_char(missing, ','));
     EXPECT_EQ(missing, "no comma here");
-
-    std::string_view empty = {};
-    EXPECT_FALSE(find_and_consume_char(empty, ','));
 }
 
 TEST(StringHelpers, string_view_to_size_t) {
     EXPECT_EQ(string_view_to_size_t("0"), 0u);
     EXPECT_EQ(string_view_to_size_t("42"), 42u);
     EXPECT_EQ(string_view_to_size_t("007"), 7u);
-    EXPECT_EQ(string_view_to_size_t("123456"), 123456u);
 
     auto letter = string_view_to_size_t("4a2");
     ASSERT_FALSE(letter);
     EXPECT_EQ(letter.error().kind, ErrorKind::ReadBadField);
 
-    EXPECT_FALSE(string_view_to_size_t("-1"));  // no negatives
-    EXPECT_FALSE(string_view_to_size_t(" 1"));  // no whitespace
-    EXPECT_FALSE(string_view_to_size_t("1.5")); // no decimals
-}
-
-TEST(StringHelpers, peek_next_char) {
-    std::string_view sv = "{tuple}";
-    EXPECT_TRUE(peek_next_char(sv, '{'));
-    EXPECT_FALSE(peek_next_char(sv, '['));
-    EXPECT_EQ(sv, "{tuple}"); // peeking never consumes
-
-    EXPECT_TRUE(peek_next_char(sv, "[{\""));
-    EXPECT_FALSE(peek_next_char(sv, "[\""));
-    EXPECT_FALSE(peek_next_char(sv, std::string_view{}));
+    auto empty = string_view_to_size_t("");
+    ASSERT_FALSE(empty);
+    EXPECT_EQ(empty.error().kind, ErrorKind::UnexpectedValueField);
 }

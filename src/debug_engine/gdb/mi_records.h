@@ -32,7 +32,7 @@ enum class RecordType : uint_fast8_t {
 /*
  * @brief - one mi line output by gdb stored with associated token and type if applicable
  *
- *   "12^done,bkpt={...}"   -> type = Result, token = 12, body() = "done,bkpt={...}"
+ *   "12^done,bkpt={...}"   -> type = Result, token = 12, start() = "done,bkpt={...}"
  *
 */
 struct Record {
