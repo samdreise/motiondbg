@@ -48,7 +48,7 @@ public:
     Result<> on_children_listed(const mi::Response& response, VNode* parent);
 
     void print() { stack_variables().print(std::cout); }
-    NodeTree& stack_variables() { return gdb_.stack_variables; }
+    VTree& stack_variables() { return gdb_.stack_variables; }
 private:
     bool flag = true;
     StatusLogger log_;

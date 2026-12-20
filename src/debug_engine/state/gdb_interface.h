@@ -50,13 +50,11 @@ public:
 
     const std::optional<StopEvent>& stop_event() const { return stop_event_; }
 
-    NodeTree stack_variables;
+    VTree stack_variables;
 
 
 private:
     std::optional<StopEvent> stop_event_;
-    FrameMap frame_map;
-    std::optional<FrameKey> frame_key; //nullopt until StackFrameTracker has recieved it's needed callback functions to construct the current frame's key
 
     struct Pending {
         std::string command;
@@ -73,7 +71,6 @@ private:
 
     // callback commands
     Result<> on_exec_confirmation(const mi::Response& response);
-    Result<> on_stack_depth_listed(const mi::Response& response);
     void on_frame_key_created();
 
     std::vector<Pending> send_queue_; // dumped on send_commands()

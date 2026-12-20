@@ -113,16 +113,6 @@ Result<> VarTracker::on_variables_listed(const mi::Response& listed_variables) {
 
         bool duplicated = false;
 
-        for (const auto& root_key : stack_variables().root_keys()) {
-            auto root = stack_variables().find(root_key);
-            assert(root);
-
-            if (*root->exp == *var_name) {
-                std::println("\n{}Found duplicated variable {} with key {}, will not create another{}", ansi::blue, *var_name, root_key, ansi::reset);
-                
-                duplicated = true;
-            }
-        }
 
         //const auto var_arg = var.find_string("arg");
         //if (var_arg) {
@@ -147,9 +137,7 @@ Result<> VarTracker::on_variables_listed(const mi::Response& listed_variables) {
 Result<> VarTracker::on_var_created(const mi::Response& response, std::string var_exp, bool is_arg, bool is_shadowed) {
     auto vnode = VNode::from(response.get());
 
-    auto result = stack_variables().add_root(response.get());
 
-    if (!result) return add_fail_context(result, "Unable to add root VNode to locals");
 
     auto local = stack_variables().get(*response.get().find_string("name"));
 
@@ -219,15 +207,6 @@ Result<> VarTracker::on_children_listed(const mi::Response& response, VNode* par
         }
 
         
-        auto result = stack_variables().add_child(parent, child);
-        if (!result) return std::unexpected{result.error()};
-        
-        auto vnode = stack_variables().get(*name);
-        if (!vnode) return fail(ErrorKind::VNodeLookupFailed, "Error adding child VNode to parent: {}", parent->name);
-
-        if ((*vnode)->dynamic) set_var_update_range((*vnode)->name);
-
-        if (has_children(*vnode)) request_children(*vnode);
         
     }
 
@@ -299,19 +278,6 @@ Result<> VarTracker::on_var_update(const mi::Response& response) {
             if (auto new_children = change.find("new_children")) {
                 if (!new_children || !new_children->is_list()) return fail(ErrorKind::UnexpectedValueField, "Could not find needed field 'new_children'");
 
-                for (const mi::Value& child : *new_children->as_list()) {
-                    auto add = stack_variables().add_child(vnode, child);
-                    if (!add) return add_fail_context(add, "Could not update '{}'", *name);
-
-                    auto child_name = child.find_string("name");
-                    if (!child_name) return fail(ErrorKind::UnexpectedValueField, "New child of '{}' has no 'name'", *name);
-
-                    auto added = stack_variables().get(*child_name);
-                    if (!added) return add_fail_context(added, "Could not find new child of '{}'", *name);
-
-                    if ((*added)->dynamic) set_var_update_range((*added)->name);
-                    if (has_children(*added)) request_children(*added);
-                }
             }
 
             vnode->numchild = *new_count;

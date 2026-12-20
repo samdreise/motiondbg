@@ -70,18 +70,6 @@ struct StopEvent {
     [[nodiscard]] static Result<StopEvent> from(const mi::Value& v);
 };
 
-struct FrameKey {
-    int thread_id;
-    size_t depth;               // -stack-info-depth
-    std::string func;
-    std::string fullname;       // file path from the *stopped msg
-
-    [[nodiscard]] static Result<FrameKey> from(const StopEvent& event, size_t depth);
-
-    auto operator<=>(const FrameKey&) const = default;
-};
-
-using FrameMap = std::map<FrameKey, size_t>;
 
 }
 

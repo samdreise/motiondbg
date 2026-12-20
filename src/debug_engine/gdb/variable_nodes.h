@@ -21,7 +21,6 @@ struct string_view_hash {
     }
 };
 
-
 namespace mdbg {
 
 
@@ -95,25 +94,28 @@ struct VRoot {
 
     std::string symbol_name;
 
-    Scope scope = Scope::InScope;
-    Shadowed shadowed = Shadowed::Not;
-
     bool arg = false;
-
-    bool in_scope() { return scope == Scope::InScope; }
-    bool is_shadowed() { return shadowed == Shadowed::Not; }
 
 };
 
+struct RootKey {
+    // from response
+    std::string symbol_name;
+    bool arg;
+
+    // from interface
+    size_t frame_id;
+};
 
 using NodeMap = std::unordered_map<std::string, VNode, string_view_hash, std::equal_to<>>;
 using RootMap = std::unordered_map<std::string, VRoot, string_view_hash, std::equal_to<>>;
+
 
 // roots_ map local / visible variable, by it's actual variable name [exp] onto it's display info + associated VNode (Maps onto a VRoot)
 // Bottom layer VNode has the associated flag "root"
 class VTree {
 public:
-    Result<> add_vroot(VRoot& vroot);
+    void add_vroot(VRoot& vroot);
     Result<> emplace_vnode_onto_vroot(const mi::Value& v, const std::string_view vnode_symbol_name);
     Result<> add_child_vnode(VNode* parent, const mi::Value& c);
     Result<> remove(VNode* vnode);

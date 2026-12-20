@@ -192,7 +192,6 @@ void Interface::log_unexpected_response(const mi::Response& response) {
 
 void Interface::on_stopped(const mi::Response& response) {
     stop_event_.reset();
-    frame_key.reset();
 
     auto parsed = StopEvent::from(response.get());
     if (!parsed) {
@@ -209,9 +208,6 @@ void Interface::on_stopped(const mi::Response& response) {
 
 
     target_running_ = false;
-    request_command("-stack-info-depth", [this](const mi::Response& depth_response) {
-        return on_stack_depth_listed(depth_response);
-    });
 
 }
 
@@ -246,40 +242,6 @@ Result<> Interface::on_exec_confirmation(const mi::Response &response) {
     return {};
 }
 
-Result<> Interface::on_stack_depth_listed(const mi::Response& response) {
-    if (!stop_event_)
-        return fail(ErrorKind::UnexpectedValueField, "-stack-info-depth replied but there is no stored StopEvent: {}", response.get_line());
-
-    if (response.get_result_class() == mi::ResultClass::Error)
-        return fail(ErrorKind::GdbCommandFailed, "-stack-info-depth failed after StopEvent '{}': {}", stop_event_->reason, response.error_message());
-
-    auto depth_text = response.get().find_string("depth");
-    if (!depth_text)
-        return fail(ErrorKind::UnexpectedValueField, "-stack-info-depth reply has no 'depth' field: {}", response.get_line());
-
-    auto depth = utl::string_view_to_size_t(*depth_text);
-    if (!depth) return add_fail_context(depth, "Could not read depth from -stack-info-depth reply: {}", response.get_line());
-
-    auto key = FrameKey::from(*stop_event_, *depth);
-    if (!key) return add_fail_context(key, "Could not build FrameKey after -stack-info-depth returned depth {}", *depth);
-
-    frame_key = std::move(*key);
-
-    log_.simple_log("{}{}frame_key created:\n\tthread-id={}\n\tdepth={}\n\tfunc={}\n\tfullname={}\n\n{}", 
-                    ansi::dim, ansi::italic, 
-                    frame_key->thread_id, 
-                    frame_key->depth, 
-                    frame_key->func, 
-                    frame_key->fullname, 
-                    ansi::reset);
-
-    for (auto& handler : handlers_) {
-        handler->on_stopped();
-    }
-
-    return {};
-    
-}
 
 
 } // namespace mdbg

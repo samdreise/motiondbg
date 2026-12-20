@@ -74,31 +74,43 @@ Result<VNode> VNode::from(const mi::Value& v) {
     return vnode;
 }
 
-Result<> VTree::add_vroot(VRoot& vroot) {
+void VTree::add_vroot(VRoot& vroot) {
     assert(roots_.find(vroot.symbol_name) == roots_.end());
 
     std::string symbol_name = vroot.symbol_name;
 
     roots_.emplace(std::move(symbol_name), std::move(vroot));
-
-
 }
 
-Result<> VTree::emplace_vnode_onto_vroot(const mi::Value& v, const std::string_view vnode_symbol_name) {
-    auto result = VNode::from(v);
 
+// TODO - vnode_symbol_name currently keys roots_ - this must be replaced with a unique hash similar to that of the FrameKey
+Result<> VTree::emplace_vnode_onto_vroot(const mi::Value& v, const std::string_view vnode_symbol_name) {
+    // first validate the VNode we are to emplace on a VRoot
+    auto result = VNode::from(v);
     if (!result) return add_fail_context(result, "Root variable could not be created");
 
-    auto it = nodes_.find(result->name);
-    if (it != nodes_.end()) return fail(ErrorKind::VNodeAlreadyExists, "Attempted to add duplicate root VNode '{}' to tree", result->name);
+    // result has a name so we can safely print result->name
+    auto roots_iterator = roots_.find(vnode_symbol_name);
+    if (roots_iterator == roots_.end()) return fail(ErrorKind::VRootLookupFailed, "Could not emplace '{}' onto a VRoot (No such root named '{}')", result->name, vnode_symbol_name);
+
 
     assert(result->parent == nullptr);
-    result->exp = std::nullopt;
+
+    // the exp field is functionally the variables gdb symbol (at the root level at least) name ie 
+    // ''' int integer_variable = 23 ''' 
+    // has a symbol name 'integer_variable' whereas the corresponding result->name field will be
+    // some varX, delegated by the gdbmi3. Result->exp can then be used for lookup of a root vnode's
+    // associated VRoot (confusing wording eek)
+    result->exp = std::string{ vnode_symbol_name }; 
+    result->root = true;    // flag so we know that for this VNode it's associated vnode.exp has an associated vroot
 
     std::string name = result->name;
 
-    nodes_.emplace(std::move(name), std::move(*result));
+    auto [it, inserted] = nodes_.emplace(std::string{name}, std::move(*result));
+    if (!inserted)
+        return fail(ErrorKind::VNodeAlreadyExists, "Attempted to add duplicate root VNode '{}' to tree", result->name);
 
+    roots_iterator->second.vnode = &it->second; // Assign the VRoot it's top level vnode where vnode.root = true
     return {};
 }
 

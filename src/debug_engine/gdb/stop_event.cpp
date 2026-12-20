@@ -184,22 +184,5 @@ Result<StopEvent> StopEvent::from(const mi::Value& v) {
     return event;
 }
 
-Result<FrameKey> FrameKey::from(const StopEvent& event, size_t depth) {
-    if (!event.frame)
-        return fail(ErrorKind::UnexpectedValueField, "Cannot create FrameKey: StopEvent '{}' has no frame", event.reason);
-
-    if (!event.thread_id)
-        return fail(ErrorKind::UnexpectedValueField, "Cannot create FrameKey for '{}': StopEvent '{}' has no thread-id", event.frame->func, event.reason);
-
-    if (!event.frame->fullname)
-        return fail(ErrorKind::UnexpectedValueField, "Cannot create FrameKey for '{}' at {}: frame has no fullname (no debug info?)", event.frame->func, event.frame->addr);
-
-    return FrameKey{
-        .thread_id = *event.thread_id,
-        .depth     = depth,
-        .func      = event.frame->func,
-        .fullname  = *event.frame->fullname,
-    };
-}
 
 }
