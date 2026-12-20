@@ -18,7 +18,19 @@ struct Block {
         auto operator<=>(const Block::Key&) const = default;
     };
 
+    struct Symbol {
+        std::string name;
+        std::optional<std::string> pin;
+
+        size_t line; // TODO : display an <undeclared> tag if we are not past this function line yet
+        bool arg = false;
+        bool optimized_out = false; // TODO add handling for optimized out variables
+
+        static Result<Symbol> from(const mi::Value& v);
+    };
+
     Block::Key key;
+    std::vector<Block::Symbol> symbols;
     VTree vtree;
 
 };
@@ -68,7 +80,19 @@ private:
 
 };
 
-using FrameStack = std::vector<std::pair<Frame::Key, std::optional<Frame>>>;
+using StackFrames = std::vector<std::pair<Frame::Key, std::optional<Frame>>>;
+
+class CallStack {
+public:
+    Result<StackFrames> update(const mi::Value& v, uint32_t thread_id);
+
+    const StackFrames& frames() const { return frames_; }
+    size_t kept() const { return kept_; }
+
+private:
+    StackFrames frames_;
+    size_t kept_ = 0;
+};
 
 
 

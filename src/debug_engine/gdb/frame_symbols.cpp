@@ -1,9 +1,34 @@
 #include "frame_symbols.h"
+#include <ranges>
 #include "shared/error.h"
 #include "utils/string_helpers.h"
 
 
 namespace mdbg {
+
+Result<Block::Symbol> Block::Symbol::from(const mi::Value& v) {
+    if (!v.is_tuple()) return fail(ErrorKind::UnexpectedValueField, "Block::Symbol must be created from a mi::Value of mi::Value::Tuple type");
+
+    auto name           = v.find_string("name");            if (!name || name->empty())                     return fail(ErrorKind::UnexpectedValueField, "Missing field 'name'");
+    auto line           = v.find_string("line");            if (!line || line->empty())                     return fail(ErrorKind::UnexpectedValueField, "Missing field 'line'");
+    auto arg            = v.find_string("arg");             if (!arg || arg->empty())                       return fail(ErrorKind::UnexpectedValueField, "Missing field 'arg'");
+    auto optimized_out  = v.find_string("optimized_out");   if (!optimized_out || optimized_out->empty())   return fail(ErrorKind::UnexpectedValueField, "Missing field 'optimized_out'");
+    auto pin            = v.find_string("pin");             if (pin && pin->empty())                        return fail(ErrorKind::UnexpectedValueField, "Empty field 'pin'");
+
+    auto line_num = utl::string_view_to_size_t(*line);     if (!line_num) return add_fail_context(line_num, "Bad field 'line'");
+
+    Block::Symbol symbol = {
+        .name = std::string{*name},
+        .pin = std::nullopt,
+        .line = *line_num,
+        .arg = (*arg == "1"),
+        .optimized_out = (*optimized_out == "1"),
+    };
+
+    if (pin) symbol.pin = *pin;
+    
+    return symbol;
+}
 
 Result<Frame::Key> Frame::Key::from(const mi::Value& v, uint32_t thread_id) {
     if (!v.is_tuple()) return fail(ErrorKind::UnexpectedValueField, "Frame::Key must be created from a mi::Value of mi::Value::Tuple type");
@@ -48,18 +73,70 @@ Result<Frame> Frame::from(const mi::Value& v, uint32_t thread_id) {
         // take the stringified depth field as a numeric so we can assert correct ordering etc
         auto num = utl::string_view_to_size_t(*depth); if (!num) return add_fail_context(num, "Bad field 'depth'");
 
-        frame.blocks_.emplace_back(
+        const mi::Value* symbols = block.find("symbols");   if (!symbols || !symbols->is_list())    return fail(ErrorKind::UnexpectedValueField, "Missing field 'symbols'");
+
+        Block& new_block = frame.blocks_.emplace_back(
             Block::Key{
-                .start = std::string{*start}, 
-                .end = std::string{*end}, 
+                .start = std::string{*start},
+                .end = std::string{*end},
                 .depth = *num},
 
+            std::vector<Block::Symbol>{},
             VTree{} // filled later
         );
+
+        new_block.symbols.reserve(symbols->as_list()->size());
+        for (const auto& symbol : *symbols->as_list()) {
+            auto s = Block::Symbol::from(symbol);   if (!s) return add_fail_context(s, "Bad symbol in block at depth {}", *num);
+            new_block.symbols.emplace_back(std::move(*s));
+        }
     }
 
     return frame;
 
+}
+
+Result<StackFrames> CallStack::update(const mi::Value& v, uint32_t thread_id) {
+    if (!v.is_tuple()) return fail(ErrorKind::UnexpectedValueField, "CallStack must be updated from a mi::Value of mi::Value::Tuple type");
+
+    auto depth                      = v.find_string("depth");   if (!depth || depth->empty())                                                   return fail(ErrorKind::UnexpectedValueField, "Missing field 'depth'");
+    const mi::Value* frames_list    = v.find("frames");         if (!frames_list || !frames_list->is_list() || frames_list->as_list()->empty()) return fail(ErrorKind::UnexpectedValueField, "Missing field 'frames'");
+
+    const auto& listed = *frames_list->as_list();
+
+    std::vector<Frame::Key> frame_keys;
+    frame_keys.reserve(listed.size());
+
+    // reverse iterate through the listed stack frames so that the 0th entry
+    // may be the main() / 'root' function of the program
+    for (const auto& entry : std::views::reverse(listed)) {
+        auto fk = Frame::Key::from(entry, thread_id);   if (!fk) return add_fail_context(fk, "Could not read frame key {} of {}", frame_keys.size(), listed.size());
+        frame_keys.emplace_back(std::move(*fk));
+    }
+
+    // start at depth 0 of stack[n] and match it to the frame key's read from the
+    // list frame keys gdbmi call. Break at the first non-matching key and rebuild the StackFrames
+    // from there
+    size_t n = 0;
+    while (n < frames_.size() && n < frame_keys.size() && frames_[n].first == frame_keys[n]) {
+        n++;
+    }
+
+    StackFrames removed;
+    removed.reserve(frames_.size() - n);
+    for (size_t i = n; i < frames_.size(); i++) {
+        removed.emplace_back(std::move(frames_[i]));
+    }
+
+    frames_.resize(n);
+
+    for (size_t i = n; i < frame_keys.size(); i++) {
+        frames_.emplace_back(std::move(frame_keys[i]), std::nullopt);
+    }
+
+    kept_ = n;
+
+    return removed;
 }
 
 
