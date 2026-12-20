@@ -14,6 +14,7 @@
 #include "shared/error_log.h"
 #include "debug_engine/gdb/stop_event.h"
 #include "shared/logging.h"
+#include "debug_engine/gdb/frame_symbols.h"
 
 
 namespace mdbg {
@@ -43,15 +44,13 @@ public:
     bool pump_until_idle(std::chrono::milliseconds timeout = std::chrono::milliseconds(3000)); // tests / startup only (outside of program loop)
 
 
-    void report_error(const Error& error) {
-        error_h_.report(error);
-    }
+    void report_error(const Error& error) { error_h_.report(error); }
 
 
     const std::optional<StopEvent>& stop_event() const { return stop_event_; }
 
-    VTree stack_variables;
 
+    FrameStack frames;
 
 private:
     std::optional<StopEvent> stop_event_;

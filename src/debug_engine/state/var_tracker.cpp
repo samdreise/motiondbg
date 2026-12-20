@@ -30,26 +30,6 @@ bool has_children(const VNode* vnode) {
 } // namespace
 
 
-void VarTracker::get_stack_variables() {
-    request_command("-stack-list-variables --simple-values", [this](const mi::Response& response) {
-        return on_variables_listed(response);
-    });
-}
-
-void VarTracker::on_stopped() {
-    std::println("{}{}STOPPED ON LINE: {}{}", ansi::bright_magenta, ansi::bold, gdb_.stop_event().value().frame.value().line.value(), ansi::reset);
-
-    std::println("{}PROGRAM STOPPED: CURRENT STACK VARIABLES:", ansi::bright_yellow);
-    stack_variables().print(std::cout);
-    std::println("{}", ansi::reset);
-
-    get_var_updates();          // delete any out of scope variables
-    get_stack_variables();
-    // CHECK FOR CHANGES IN CURRENT VAR LIST
-    
-    // REFLECT CURRENT STACK STATE & REMOVE ANY OUT-OF-SCOPE VARIABLES
-
-}
 
 void VarTracker::get_var_updates() {
         request_command("-var-update --all-values *", [this](const mi::Response& response) {
@@ -130,30 +110,6 @@ Result<> VarTracker::on_variables_listed(const mi::Response& listed_variables) {
     }
 
     log_.log("Found {} variables/args in current stack frame", variable_list->as_list()->size());
-
-    return {};
-}
-
-Result<> VarTracker::on_var_created(const mi::Response& response, std::string var_exp, bool is_arg, bool is_shadowed) {
-    auto vnode = VNode::from(response.get());
-
-
-
-    auto local = stack_variables().get(*response.get().find_string("name"));
-
-    if (!local) return fail(ErrorKind::VNodeLookupFailed, "Error adding root VNode to local's NodeTree");
-
-    
-    const std::string& name = (*local)->name;
-    if ((*local)->dynamic) set_var_update_range(name);
-
-    if (!(*local)->exp) (*local)->exp = std::move(var_exp); // assign expression if not exist
-
-    log_.log("Var created: {}", name);
-    if (has_children(*local)) request_children(*local);
-
-    std::println("CREATED VAR:");
-    (*local)->print(std::cout);
 
     return {};
 }
@@ -268,11 +224,6 @@ Result<> VarTracker::on_var_update(const mi::Response& response) {
             auto new_count = utl::string_view_to_size_t(*new_num_children);
             if (!new_count) return add_fail_context(new_count, "Could not update variable '{}'", *name);
 
-            // handles the case that the dynamic array got smaller
-            while (vnode->children.size() > *new_count) {
-                auto rm = stack_variables().remove(vnode->children.back());
-                if (!rm) return add_fail_context(rm, "Could not shrink '{}'", *name);
-            }
 
             // handles the case that the dynamic array got larger
             if (auto new_children = change.find("new_children")) {

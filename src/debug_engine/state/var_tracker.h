@@ -47,8 +47,6 @@ public:
     Result<> on_var_update(const mi::Response& response);
     Result<> on_children_listed(const mi::Response& response, VNode* parent);
 
-    void print() { stack_variables().print(std::cout); }
-    VTree& stack_variables() { return gdb_.stack_variables; }
 private:
     bool flag = true;
     StatusLogger log_;

@@ -199,17 +199,13 @@ void Interface::on_stopped(const mi::Response& response) {
         return;
     }
     
-
     stop_event_ = std::move(*parsed);
-    const auto& frame = stop_event_.value().frame;
-
-
 
     target_running_ = false;
-    request_command("-stack-info-depth", [this](const mi::Response& response){
-        return on_depth_listed(response);
-    });
 
+    for (auto& handler : handlers_) {
+        handler->on_stopped();
+    }
 }
 
 

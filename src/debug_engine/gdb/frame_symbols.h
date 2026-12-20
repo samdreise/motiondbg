@@ -1,11 +1,11 @@
 #pragma once
 
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
-#include <unordered_map>
-#include "variable_nodes.h"
-#include "stop_event.h"
 #include "error.h"
+#include "variable_nodes.h"
 
 namespace mdbg {
 
@@ -34,6 +34,9 @@ public:
         // from StopEvent
         uint32_t thread_id;
         bool inline_frame = false;
+
+        //TODO - move func() out of Frame::Key ?
+        std::string func;
 
         static Result<Key> from(const mi::Value& v, uint32_t thread_id);
 
@@ -64,6 +67,8 @@ private:
     std::vector<Block> blocks_;
 
 };
+
+using FrameStack = std::vector<std::pair<Frame::Key, std::optional<Frame>>>;
 
 
 
