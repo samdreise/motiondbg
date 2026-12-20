@@ -26,9 +26,6 @@ struct Block {
 class Frame {
 public:
 
-    Frame() = default;
-    static Result<Frame> from(const mi::Value& v);
-    
     struct Key {
         // from -mdbg-list-frame-blocks
         std::string call_frame_address;     // from mi responses 'stack' field
@@ -36,7 +33,7 @@ public:
 
         // from StopEvent
         uint32_t thread_id;
-        uint32_t artificial = 0;
+        bool inline_frame = false;
 
         auto operator<=>(const Frame::Key&) const = default;
     };
@@ -44,17 +41,19 @@ public:
     struct Info {
         std::string func;
         std::string linkage;
-        std::string fullname;
         uint32_t level;         // position on stack at this stop
     };
 
-    VTree vtree;
+    Frame() = default;
+    static Result<Frame> from(const mi::Value& v, uint32_t thread_id);
 
+
+    VTree vtree;
     
 
-
-    const auto& key()   const   { return key_; }
-    const auto& info()  const   { return info_; }
+    const auto& blocks()    const   { return blocks_; }
+    const auto& key()       const   { return key_; }
+    const auto& info()      const   { return info_; }
 
 private:
 
@@ -63,5 +62,11 @@ private:
     std::vector<Block> blocks_;
 
 };
+
+
+
+
+
+
 
 }

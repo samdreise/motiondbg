@@ -7,6 +7,9 @@
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "debug_engine/gdb/variable_nodes.h"
 #include "shared/error.h"
+#include "test_helpers.h"
+
+
 
 using namespace mdbg;
 
@@ -15,9 +18,6 @@ namespace {
 // Helpers
 
 
-mi::Response make_response(std::string line) {
-    return mi::Response{ mi::Record::from(std::move(line)).value() };
-}
 
 VNode make_vnode(std::string line) {
     mi::Response response = make_response(std::move(line));

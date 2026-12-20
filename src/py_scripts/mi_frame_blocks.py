@@ -41,13 +41,15 @@ class MIFrameSubBlocks(gdb.MICommand):
 
         stack, code = matched_fields.groups()
 
+
+
         return {
             "func": function_symbol.name if function_symbol else "?",
             "linkage": function_symbol.linkage_name if function_symbol else "?",
             "level": str(selected_frame.level()),
             "stack": stack,
             "code": code,
-            "inline": 1 if (selected_frame.type() == gdb.INLINE_FRAME) else "0",
+            "inline_frame": 1 if (selected_frame.type() == gdb.INLINE_FRAME) else "0",
             "pc": hex(selected_frame.pc()),
             "blocks": nested_blocks,
         }

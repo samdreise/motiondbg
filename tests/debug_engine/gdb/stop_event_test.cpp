@@ -1,10 +1,11 @@
 #include <gtest/gtest.h>
 #include <string>
 #include <string_view>
-#include "debug_engine/gdb/mi_records.h"
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "debug_engine/gdb/stop_event.h"
 #include "shared/error.h"
+#include "test_helpers.h"
+
 
 using namespace mdbg;
 
@@ -32,9 +33,6 @@ constexpr std::string_view STRIPPED_STOP =
     R"(*stopped,reason="breakpoint-hit",disp="keep",bkptno="1",frame={addr="0x0000000000401020",func="??",args=[],arch="i386:x86-64"},thread-id="1",stopped-threads="all",core="23")";
 
 
-mi::Response make_response(std::string line) {
-    return mi::Response{ mi::Record::from(std::move(line)).value() };
-}
 
 Result<StopFrame> parse_frame(std::string_view line) {
     mi::Response response = make_response(std::string{ line });
@@ -43,13 +41,6 @@ Result<StopFrame> parse_frame(std::string_view line) {
     return StopFrame::from(*frame);
 }
 
-std::string edited(std::string_view line, std::string_view target, std::string_view replacement) {
-    std::string out{ line };
-    size_t pos = out.find(target);
-    EXPECT_NE(pos, std::string::npos) << "'" << target << "' was not found in the test line";
-    if (pos != std::string::npos) out.replace(pos, target.size(), replacement);
-    return out;
-}
 
 } // namespace
 
