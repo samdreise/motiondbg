@@ -1,4 +1,5 @@
 #include "var_tracker.h"
+#include <expected>
 #include <format>
 #include "debug_engine/gdb/frame_symbols.h"
 #include "debug_engine/gdb/mi_record_parser.h"
@@ -47,7 +48,7 @@ void VarTracker::get_frame_vars(const Frame& frame) {
         for (const auto& symbol : block.symbols ) {
             if (symbol.optimized_out || symbol.created) continue;
             assert(symbol.pin);
-
+            symbol.created = true;
             request_vroot_creation(symbol, block.key, frame.key());
         }
     }
@@ -70,14 +71,35 @@ void VarTracker::set_var_update_range(const std::string& name) {
 }
 
 Result<> VarTracker::on_vroot_created(const mi::Response& response, const Block::Symbol& symbol, const Block::Key& bk, const Frame::Key& fk) {
-    const auto& v = response.get();
-    
-    symbol.created = true;
+    auto keyed_stackframe = callstack().find_frame(fk);
+    if (!keyed_stackframe || !keyed_stackframe->second) return {};
 
+    const auto& v = response.get();
     VRoot vroot;
+
     vroot.display_name = symbol.name;
-    std::println("{}", symbol.name);
-    
+    vroot.arg = symbol.arg;
+
+    auto vnode = VNode::from(v);
+    if (!vnode) return add_fail_context(vnode, "Could not create vroot '{}'", vroot.display_name);
+   
+    auto frame = *keyed_stackframe->second;
+
+    for (const auto& block : frame.blocks()) {
+        if (block.key != bk) continue;
+        
+        auto inserted = block.vtree.add_vroot(vroot);
+        if (!inserted) return add_fail_context(inserted, "");
+
+        auto emplaced = block.vtree.emplace_vnode_onto_vroot(v, **inserted);
+
+        if (!emplaced) return std::unexpected(emplaced.error());
+
+        vroot = **inserted;
+        std::println(log_os_, "######EMPLACED###### \n '{}'", vroot.display_name);
+        vroot.vnode->print(log_os_);
+        break;
+    }
 
     return {};
 

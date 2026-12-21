@@ -56,7 +56,7 @@ private:
     void get_frame_vars(const Frame& frame);
     void request_vroot_creation(const Block::Symbol& symbol, const Block::Key& bk, const Frame::Key& fk);
 
-    const CallStack& callstack() const { return gdb_.callstack; }
+    CallStack& callstack() { return gdb_.callstack; }
     bool flag = true;
 
     void request_children(VNode* vnode, std::optional<std::string_view> name = std::nullopt);

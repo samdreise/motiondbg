@@ -19,9 +19,10 @@ int main() {
     auto start = gdb.start("target");
 
 
-    gdb.request_command("-break-insert depth1", nullptr);
-    gdb.request_command("-break-insert depth2", nullptr);
-    gdb.request_command("-break-insert depth3", nullptr);
+    gdb.request_command("-break-insert main", nullptr);
+    gdb.request_command("-break-insert math_function", nullptr);
+    gdb.request_command("-break-insert target.cpp:14", nullptr);
+    gdb.request_command("-break-insert double_a_number", nullptr);
 
     gdb.request_exec_command("-exec-run");
     gdb.pump_until_idle();
@@ -33,8 +34,6 @@ int main() {
     gdb.request_exec_command("-exec-continue"); // line 25
     gdb.pump_until_idle();
 
-    gdb.request_exec_command("-exec-continue");
-    gdb.pump_until_idle();
 
 
     return 0;

@@ -91,6 +91,8 @@ struct VRoot {
     std::string display_name;
     VNode *vnode = nullptr;
 
+    bool arg = false;
+
 
 };
 
@@ -111,8 +113,8 @@ using RootMap = std::unordered_map<std::string, VRoot, string_view_hash, std::eq
 // Bottom layer VNode has the associated flag "root"
 class VTree {
 public:
-    void add_vroot(VRoot& vroot);
-    Result<> emplace_vnode_onto_vroot(const mi::Value& v, const std::string_view vnode_symbol_name);
+    Result<VRoot*> add_vroot(VRoot& vroot);
+    Result<> emplace_vnode_onto_vroot(const mi::Value& v, VRoot& vroot);
     Result<> add_child_vnode(VNode* parent, const mi::Value& c);
     Result<> remove(VNode* vnode);
 

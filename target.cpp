@@ -2,6 +2,8 @@
 
 
 size_t double_a_number(size_t number) {
+    std::string hang_here = "create_moi";
+
     return number * 2;
 }
 

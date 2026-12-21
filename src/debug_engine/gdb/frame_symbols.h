@@ -34,7 +34,7 @@ struct Block {
 
     Block::Key key;
     std::vector<Block::Symbol> symbols; // from -mdbg-list-frame-blocks
-    VTree vtree;    // filled with var-create from the symbols ^^^^
+    mutable VTree vtree;    // filled with var-create from the symbols ^^^^
 
 };
 

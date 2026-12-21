@@ -74,21 +74,21 @@ Result<VNode> VNode::from(const mi::Value& v) {
     return vnode;
 }
 
-void VTree::add_vroot(VRoot& vroot) {
+Result<VRoot*> VTree::add_vroot(VRoot& vroot) {
+    auto[it, inserted] = roots_.emplace( std::string{ vroot.display_name }, std::move(vroot) );
+    if (!inserted)
+        return fail(ErrorKind::VRootAlreadyExists, "Attempted to add duplicate VRoot '{}' to tree", vroot.display_name);
 
-
+    return &it->second;
 }
 
 
 // TODO - vnode_symbol_name currently keys roots_ - this must be replaced with a unique hash similar to that of the FrameKey
-Result<> VTree::emplace_vnode_onto_vroot(const mi::Value& v, const std::string_view vnode_symbol_name) {
+Result<> VTree::emplace_vnode_onto_vroot(const mi::Value& v, VRoot& vroot) {
     // first validate the VNode we are to emplace on a VRoot
     auto result = VNode::from(v);
     if (!result) return add_fail_context(result, "Root variable could not be created");
 
-    // result has a name so we can safely print result->name
-    auto roots_iterator = roots_.find(vnode_symbol_name);
-    if (roots_iterator == roots_.end()) return fail(ErrorKind::VRootLookupFailed, "Could not emplace '{}' onto a VRoot (No such root named '{}')", result->name, vnode_symbol_name);
 
 
     assert(result->parent == nullptr);
@@ -98,7 +98,7 @@ Result<> VTree::emplace_vnode_onto_vroot(const mi::Value& v, const std::string_v
     // has a symbol name 'integer_variable' whereas the corresponding result->name field will be
     // some varX, delegated by the gdbmi3. Result->exp can then be used for lookup of a root vnode's
     // associated VRoot (confusing wording eek)
-    result->exp = std::string{ vnode_symbol_name }; 
+    result->exp = vroot.display_name; 
     result->root = true;    // flag so we know that for this VNode it's associated vnode.exp has an associated vroot
 
     std::string name = result->name;
@@ -107,7 +107,7 @@ Result<> VTree::emplace_vnode_onto_vroot(const mi::Value& v, const std::string_v
     if (!inserted)
         return fail(ErrorKind::VNodeAlreadyExists, "Attempted to add duplicate root VNode '{}' to tree", result->name);
 
-    roots_iterator->second.vnode = &it->second; // Assign the VRoot it's top level vnode where vnode.root = true
+    vroot.vnode = &it->second; // Assign the VRoot it's top level vnode where vnode.root = true
     return {};
 }
 
