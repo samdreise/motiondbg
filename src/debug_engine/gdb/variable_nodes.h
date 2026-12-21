@@ -88,13 +88,9 @@ struct VNode {
 };
 
 struct VRoot {
-
-    enum class Shadowed : uint8_t { Not, Inner, Outer };
+    std::string display_name;
     VNode *vnode = nullptr;
 
-    std::string symbol_name;
-
-    bool arg = false;
 
 };
 

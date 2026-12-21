@@ -45,16 +45,18 @@ void VarTracker::get_frame_vars(const Frame& frame) {
 
         // iterate through all symbols in each block of the frame
         for (const auto& symbol : block.symbols ) {
-            if (symbol.optimized_out) continue;
-            request_command(std::format("-var-create - @ {}", *symbol.pin), nullptr);
+            if (symbol.optimized_out || symbol.created) continue;
+            assert(symbol.pin);
+
+            request_vroot_creation(symbol, block.key, frame.key());
         }
     }
 }
 
 void VarTracker::request_vroot_creation(const Block::Symbol& symbol, const Block::Key& bk, const Frame::Key& fk) {
     assert(symbol.pin);
-    request_command(std::format("-var-create - @ {}", *symbol.pin), [this, bk, fk](const mi::Response& response){
-        return on_vroot_created(response, bk, fk);
+    request_command(std::format("-var-create - @ *{}", *symbol.pin), [this, symbol, bk, fk](const mi::Response& response) {
+        return on_vroot_created(response, symbol, bk, fk);
     });
 }
 
@@ -67,7 +69,17 @@ void VarTracker::set_var_update_range(const std::string& name) {
     request_command(std::format("-var-set-update-range {} 0 {}", name, kMaxChildrenPerList));
 }
 
-Result<> VarTracker::on_vroot_created(const mi::Response& response, const Block::Key& bk, const Frame::Key& fk) {
+Result<> VarTracker::on_vroot_created(const mi::Response& response, const Block::Symbol& symbol, const Block::Key& bk, const Frame::Key& fk) {
+    const auto& v = response.get();
+    
+    symbol.created = true;
+
+    VRoot vroot;
+    vroot.display_name = symbol.name;
+    std::println("{}", symbol.name);
+    
+
+    return {};
 
 }
 

@@ -1,23 +1,33 @@
+#include <string>
 
-void depth3(bool flag) {
-    int fun;
-    if (flag) depth3(false);
+
+size_t double_a_number(size_t number) {
+    return number * 2;
 }
 
-void depth2(bool flag) {
-    int yay;
-    depth3(true);
-}
 
-void depth1(bool flag) {
-    if (flag) {
-        depth2(false);
+size_t math_function(size_t a, size_t b) {
+    size_t numeric_number_num = 0;
+    {
+        size_t inner_num = 5;
+
+        std::string oh_look_its_a_string = "YOOOOOO!";
+
     }
 
-    depth3(false);
+    return double_a_number(a + b + numeric_number_num);
 }
 
 int main() {
 
-    depth1(true);
+
+    std::string hello = "hello";
+
+    size_t numeric_value = 3;
+
+
+    numeric_value = math_function(numeric_value, 3);
+
+    return 0;
+
 }

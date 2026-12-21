@@ -75,11 +75,8 @@ Result<VNode> VNode::from(const mi::Value& v) {
 }
 
 void VTree::add_vroot(VRoot& vroot) {
-    assert(roots_.find(vroot.symbol_name) == roots_.end());
 
-    std::string symbol_name = vroot.symbol_name;
 
-    roots_.emplace(std::move(symbol_name), std::move(vroot));
 }
 
 

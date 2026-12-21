@@ -27,6 +27,8 @@ struct Block {
         bool arg = false;
         bool optimized_out = false; // TODO add handling for optimized out variables
 
+        mutable bool created = false;
+
         static Result<Symbol> from(const mi::Value& v);
     };
 
