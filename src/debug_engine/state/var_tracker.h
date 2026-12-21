@@ -45,12 +45,16 @@ public:
     Result<> on_var_update(const mi::Response& response);
     Result<> on_children_listed(const mi::Response& response, VNode* parent);
 
+    Result<> on_vroot_created(const mi::Response& response, const Block::Key& bk, const Frame::Key& fk);
 private:
 
     template<typename T>
     void log_object(T& object) {
         utl::print_object(log_os_, 0, object);
     }
+
+    void get_frame_vars(const Frame& frame);
+    void request_vroot_creation(const Block::Symbol& symbol, const Block::Key& bk, const Frame::Key& fk);
 
     CallStack& callstack() { return gdb_.callstack; }
     bool flag = true;

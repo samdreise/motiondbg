@@ -9,6 +9,7 @@
 
 namespace mdbg {
 
+
 struct Block {
 
     struct Key {
@@ -34,6 +35,7 @@ struct Block {
     VTree vtree;    // filled with var-create from the symbols ^^^^
 
 };
+
 
 class Frame {
 public:
@@ -79,6 +81,7 @@ private:
 
 };
 
+
 using KeyedStackFrame   = std::pair<Frame::Key, std::optional<Frame>>;
 using StackFrames       = std::vector<KeyedStackFrame>;
 
@@ -95,11 +98,6 @@ private:
     StackFrames frames_;
     size_t persistent_ = 0;
 };
-
-
-
-
-
 
 
 }

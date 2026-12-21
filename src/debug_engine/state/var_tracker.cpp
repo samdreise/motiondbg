@@ -31,13 +31,31 @@ bool has_children(const VNode* vnode) {
 } // namespace
 
 
+
 void VarTracker::on_stopped() {
     for (const KeyedStackFrame& keyed_stackframe : callstack().frames()) {
         if (keyed_stackframe.second) {
-            std::println(log_os_, "Needs updating!:");
-            log_object(*keyed_stackframe.second);
+            get_frame_vars(*keyed_stackframe.second);
         }
     }
+}
+
+void VarTracker::get_frame_vars(const Frame& frame) {
+    for (const auto& block : frame.blocks()) {
+
+        // iterate through all symbols in each block of the frame
+        for (const auto& symbol : block.symbols ) {
+            if (symbol.optimized_out) continue;
+            request_command(std::format("-var-create - @ {}", *symbol.pin), nullptr);
+        }
+    }
+}
+
+void VarTracker::request_vroot_creation(const Block::Symbol& symbol, const Block::Key& bk, const Frame::Key& fk) {
+    assert(symbol.pin);
+    request_command(std::format("-var-create - @ {}", *symbol.pin), [this, bk, fk](const mi::Response& response){
+        return on_vroot_created(response, bk, fk);
+    });
 }
 
 
@@ -49,6 +67,9 @@ void VarTracker::set_var_update_range(const std::string& name) {
     request_command(std::format("-var-set-update-range {} 0 {}", name, kMaxChildrenPerList));
 }
 
+Result<> VarTracker::on_vroot_created(const mi::Response& response, const Block::Key& bk, const Frame::Key& fk) {
+
+}
 
 Result<> VarTracker::on_variables_listed(const mi::Response& listed_variables) {
     const mi::Value* variable_list = listed_variables.find("variables");

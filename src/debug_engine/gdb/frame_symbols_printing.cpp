@@ -1,7 +1,6 @@
 #include "frame_symbols_printing.h"
 
 
-
 namespace utl {
 
 void print_object(std::ostream& os, size_t indent, const Block::Key& bk, bool multiline) {
@@ -120,7 +119,6 @@ void print_object(std::ostream& os, size_t indent, const CallStack& stack) {
 
     out.println("}}");
 }
-
 
 
 }
