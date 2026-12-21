@@ -33,7 +33,9 @@ public:
 
     Result<> start(const char* executable);
 
-    void add_handler(Handler& handler) { handlers_.push_back(&handler); }
+    void add_handler(Handler& handler) { 
+        handlers_.push_back(&handler); 
+    }
     void remove_handler(Handler& handler) { std::erase(handlers_, &handler); }
 
     void request_command(std::string command, ResponseCallback callback);
@@ -45,12 +47,13 @@ public:
 
 
     void report_error(const Error& error) { error_h_.report(error); }
+    std::ostream& log_os() { return log_.os(); }
 
 
     const std::optional<StopEvent>& stop_event() const { return stop_event_; }
 
 
-    CallStack stack;
+    CallStack callstack;
 
 private:
     std::optional<StopEvent> stop_event_;

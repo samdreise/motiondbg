@@ -204,6 +204,8 @@ void Interface::on_stopped(const mi::Response& response) {
     target_running_ = false;
 
     for (auto& handler : handlers_) {
+        log_.seperator();
+        log_.log_header("HANDLER->ON_STOPPED()", "{}", handler->type);
         handler->on_stopped();
     }
 }

@@ -36,6 +36,7 @@ protected:
     explicit Handler(const char* handler_type, Interface& gdb);
 
     Interface& gdb_;
+    std::ostream& log_os_;
 };
 
 } // namespace mdbg::

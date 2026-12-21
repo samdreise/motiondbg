@@ -5,7 +5,7 @@
 #include "debug_engine/gdb/variable_nodes.h"
 #include "handler.h"
 #include "shared/error.h"
-#include <iostream>
+#include "debug_engine/gdb/frame_symbols_printing.h"
 
 
 namespace mdbg {
@@ -33,12 +33,10 @@ namespace mdbg {
  */
 class VarTracker : public Handler {
 public:
-    explicit VarTracker (Interface& gdb) :  Handler("VarHandler", gdb), log_("VarHandler", "var_tracker_logs.txt") {
-
-    }
+    explicit VarTracker (Interface& gdb) :  Handler("VarHandler", gdb) {}
 
     void on_stopped() override;
-    void get_stack_variables();
+    void update();
     void get_var_updates();
 
 
@@ -48,8 +46,14 @@ public:
     Result<> on_children_listed(const mi::Response& response, VNode* parent);
 
 private:
+
+    template<typename T>
+    void log_object(T& object) {
+        utl::print_object(log_os_, 0, object);
+    }
+
+    CallStack& callstack() { return gdb_.callstack; }
     bool flag = true;
-    StatusLogger log_;
 
     void request_children(VNode* vnode, std::optional<std::string_view> name = std::nullopt);
     void set_var_update_range(const std::string& name); // call for all dynamic varobj

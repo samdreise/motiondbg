@@ -4,7 +4,7 @@
 
 namespace mdbg {
 
-Handler::Handler(const char* handler_type, Interface& gdb): type(handler_type), gdb_(gdb) { gdb_.add_handler(*this); }
+Handler::Handler(const char* handler_type, Interface& gdb): type(handler_type), gdb_(gdb), log_os_(gdb.log_os()) { gdb_.add_handler(*this); }
 
 
 void Handler::request_command(std::string command, ResponseCallback callback) {

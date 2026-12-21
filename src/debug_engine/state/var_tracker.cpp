@@ -1,5 +1,6 @@
 #include "var_tracker.h"
 #include <format>
+#include "debug_engine/gdb/frame_symbols.h"
 #include "debug_engine/gdb/mi_record_parser.h"
 #include "debug_engine/gdb/variable_nodes.h"
 #include "shared/error.h"
@@ -30,16 +31,18 @@ bool has_children(const VNode* vnode) {
 } // namespace
 
 
-
-void VarTracker::get_var_updates() {
-        request_command("-var-update --all-values *", [this](const mi::Response& response) {
-            return on_var_update(response);
-        });
+void VarTracker::on_stopped() {
+    for (const KeyedStackFrame& keyed_stackframe : callstack().frames()) {
+        if (keyed_stackframe.second) {
+            std::println(log_os_, "Needs updating!:");
+            log_object(*keyed_stackframe.second);
+        }
+    }
 }
+
 
 void VarTracker::set_var_update_range(const std::string& name) {
 
-    log_.log("Limited update range for dynamic var '{}'", name);
     // similarly to capping the listed children from idx 0 - 100 -var-update 
     // must also be sent with a max range flag or EVERYTHING WILL BE DESTROYED
     // when we attempt to update 5,000,000,000 children
@@ -53,7 +56,6 @@ Result<> VarTracker::on_variables_listed(const mi::Response& listed_variables) {
         return fail(ErrorKind::UnexpectedValueField, "-stack-list-variables reply has no 'variables' list");
 
     std::println("GOT LISTED VARIABLES:");
-    listed_variables.print(std::cout);
     std::println("\n\n");
     // stack-list-variables --simple-values may return the following fields:
     // name=
@@ -103,16 +105,16 @@ Result<> VarTracker::on_variables_listed(const mi::Response& listed_variables) {
         
         if (!duplicated) {
             std::println("Creating variable: {}", *var_name);
-            request_command(std::format("-var-create - * {}", *var_name), [var_exp = std::string{*var_name}, this](const mi::Response& response) mutable { 
-                return on_var_created(response, std::move(var_exp));
-            });
+            //request_command(std::format("-var-create - * {}", *var_name), [var_exp = std::string{*var_name}, this](const mi::Response& response) mutable { 
+                //return on_var_created(response, std::move(var_exp));
+            //});
         }
     }
 
-    log_.log("Found {} variables/args in current stack frame", variable_list->as_list()->size());
 
     return {};
 }
+
 
 void VarTracker::request_children(VNode* vnode, std::optional<std::string_view> name) {
     std::string_view parent_name;
@@ -142,9 +144,6 @@ void VarTracker::request_children(VNode* vnode, std::optional<std::string_view> 
 };
 
 Result<> VarTracker::on_children_listed(const mi::Response& response, VNode* parent) { 
-    log_.log("Children listed:");
-    response.print(log_.os()); // prints to log
-    std::print(log_.os(), "\n");
 
     const mi::Value* children = response.find("children");
     if (!children) return {};
@@ -176,7 +175,6 @@ Result<> VarTracker::on_var_update(const mi::Response& response) {
         return fail(ErrorKind::UnexpectedValueField, "-var-update reply has no 'changelist' list, responded: {}", response.get_line());
 
     std::println("{}CHANGELIST:", ansi::bright_blue);
-    response.print(std::cout);
     std::println("{}", ansi::reset);
 
     for (const mi::Value& change : *changelist->as_list()) {
@@ -184,56 +182,55 @@ Result<> VarTracker::on_var_update(const mi::Response& response) {
         if (!name) return fail(ErrorKind::UnexpectedValueField, "-var-update did not provide needed field 'name', responded: {}", response.get_line());
         
         
-        VNode* vnode = stack_variables().find(*name);
 
-        if (!vnode) {
-            continue; // access specifier (we hope)
-        }
-
-        if (auto in_scope = change.find_string("in_scope")) {
-            auto scope = scope_from_string(*in_scope);
-
-
-            if (!scope) return add_fail_context(scope, "Reading in_scope of '{}'", *name);
-
-            if (*scope == Scope::Invalid) {
-                auto rm = stack_variables().remove(vnode);
-                if (!rm) return add_fail_context(rm, "While attempting to update '{}'", *name);
-                continue;
-            }
-
-            if (*scope == Scope::OutOfScope) {
-                std::println("name={} exp={} went out of scope, removing...\n\n\n\n", vnode->name, *vnode->exp);
-                request_command(std::format("-var-delete {}", vnode->name), nullptr);
-                auto rm = stack_variables().remove(vnode);
-                if (!rm) return add_fail_context(rm, "Could not remove '{}' on stack frame exit", *name);
-                continue;
-
-            }
-
-        }
-
-        if (auto updated_value = change.find_string("value")) {
-            auto value = utl::create_unescaped_string(*updated_value);
-            if (!value) return add_fail_context(value, "Reading new value of '{}'", *name);
-            vnode->value = std::move(*value);
-        }
-
-        if (auto new_num_children = change.find_string("new_num_children")) {
-
-            auto new_count = utl::string_view_to_size_t(*new_num_children);
-            if (!new_count) return add_fail_context(new_count, "Could not update variable '{}'", *name);
-
-
-            // handles the case that the dynamic array got larger
-            if (auto new_children = change.find("new_children")) {
-                if (!new_children || !new_children->is_list()) return fail(ErrorKind::UnexpectedValueField, "Could not find needed field 'new_children'");
-
-            }
-
-            vnode->numchild = *new_count;
-        }
-
+//        if (!vnode) {
+//            continue; // access specifier (we hope)
+//        }
+//
+//        if (auto in_scope = change.find_string("in_scope")) {
+//            auto scope = scope_from_string(*in_scope);
+//
+//
+//            if (!scope) return add_fail_context(scope, "Reading in_scope of '{}'", *name);
+//
+//            if (*scope == Scope::Invalid) {
+//                auto rm = stack_variables().remove(vnode);
+//                if (!rm) return add_fail_context(rm, "While attempting to update '{}'", *name);
+//                continue;
+//            }
+//
+//            if (*scope == Scope::OutOfScope) {
+//                std::println("name={} exp={} went out of scope, removing...\n\n\n\n", vnode->name, *vnode->exp);
+//                request_command(std::format("-var-delete {}", vnode->name), nullptr);
+//                auto rm = stack_variables().remove(vnode);
+//                if (!rm) return add_fail_context(rm, "Could not remove '{}' on stack frame exit", *name);
+//                continue;
+//
+//            }
+//
+//        }
+//
+//        if (auto updated_value = change.find_string("value")) {
+//            auto value = utl::create_unescaped_string(*updated_value);
+//            if (!value) return add_fail_context(value, "Reading new value of '{}'", *name);
+//            vnode->value = std::move(*value);
+//        }
+//
+//        if (auto new_num_children = change.find_string("new_num_children")) {
+//
+//            auto new_count = utl::string_view_to_size_t(*new_num_children);
+//            if (!new_count) return add_fail_context(new_count, "Could not update variable '{}'", *name);
+//
+//
+//            // handles the case that the dynamic array got larger
+//            if (auto new_children = change.find("new_children")) {
+//                if (!new_children || !new_children->is_list()) return fail(ErrorKind::UnexpectedValueField, "Could not find needed field 'new_children'");
+//
+//            }
+//
+//            vnode->numchild = *new_count;
+//        }
+//
     }
 
     return {};
