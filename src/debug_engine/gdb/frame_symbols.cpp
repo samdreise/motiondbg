@@ -3,7 +3,6 @@
 #include "shared/error.h"
 #include "utils/string_helpers.h"
 
-
 namespace mdbg {
 
 Result<Block::Symbol> Block::Symbol::from(const mi::Value& v) {
@@ -33,10 +32,10 @@ Result<Block::Symbol> Block::Symbol::from(const mi::Value& v) {
 Result<Frame::Key> Frame::Key::from(const mi::Value& v, uint32_t thread_id) {
     if (!v.is_tuple()) return fail(ErrorKind::UnexpectedValueField, "Frame::Key must be created from a mi::Value of mi::Value::Tuple type");
 
-    auto stack          = v.find_string("stack");           if (!stack || stack->empty())               return fail(ErrorKind::UnexpectedValueField, "Missing field 'stack'");
-    auto code           = v.find_string("code");            if (!code || code->empty())                 return fail(ErrorKind::UnexpectedValueField, "Missing field 'code'");
-    auto inline_frame   = v.find_string("inline_frame");    if (!inline_frame || inline_frame->empty()) return fail(ErrorKind::UnexpectedValueField, "Missing field 'inline_frame'");
-    auto func           = v.find_string("func");            if (!func || func->empty())                 return fail(ErrorKind::UnexpectedValueField, "Missing field 'func'");
+    auto stack          = v.find_string("stack");           if (!stack || stack->empty())                   return fail(ErrorKind::UnexpectedValueField, "Missing field 'stack'");
+    auto code           = v.find_string("code");            if (!code || code->empty())                     return fail(ErrorKind::UnexpectedValueField, "Missing field 'code'");
+    auto inline_frame   = v.find_string("inline_frame");    if (!inline_frame || inline_frame->empty())     return fail(ErrorKind::UnexpectedValueField, "Missing field 'inline_frame'");
+    auto func           = v.find_string("func");            if (!func || func->empty())                     return fail(ErrorKind::UnexpectedValueField, "Missing field 'func'");
 
     return Frame::Key{
         .call_frame_address = std::string{*stack},
@@ -96,11 +95,14 @@ Result<Frame> Frame::from(const mi::Value& v, uint32_t thread_id) {
 
 }
 
-Result<std::vector<StackFrame>> CallStack::update(const mi::Value& v, uint32_t thread_id) {
+Result<StackFrames> CallStack::update(const mi::Value& v, uint32_t thread_id) {
     if (!v.is_tuple()) return fail(ErrorKind::UnexpectedValueField, "CallStack must be updated from a mi::Value of mi::Value::Tuple type");
 
-    auto depth                      = v.find_string("depth");   if (!depth || depth->empty())                                                   return fail(ErrorKind::UnexpectedValueField, "Missing field 'depth'");
-    const mi::Value* frames_list    = v.find("frames");         if (!frames_list || !frames_list->is_list() || frames_list->as_list()->empty()) return fail(ErrorKind::UnexpectedValueField, "Missing field 'frames'");
+    auto depth                      = v.find_string("depth");   if (!depth || depth->empty())   return fail(ErrorKind::UnexpectedValueField, "Missing field 'depth'");
+
+    const mi::Value* frames_list    = v.find("frames");         
+        if (!frames_list || !frames_list->is_list() || frames_list->as_list()->empty()) return fail(ErrorKind::UnexpectedValueField, "Missing field 'frames'");
+
 
     const auto& listed = *frames_list->as_list();
 
@@ -122,7 +124,7 @@ Result<std::vector<StackFrame>> CallStack::update(const mi::Value& v, uint32_t t
         n++;
     }
 
-    std::vector<StackFrame> removed;
+    StackFrames removed;
     removed.reserve(frames_.size() - n);
     for (size_t i = n; i < frames_.size(); i++) {
         removed.emplace_back(std::move(frames_[i]));
@@ -139,7 +141,7 @@ Result<std::vector<StackFrame>> CallStack::update(const mi::Value& v, uint32_t t
     return removed;
 }
 
-StackFrame* CallStack::find(const Frame::Key& key) {
+KeyedStackFrame* CallStack::find_frame(const Frame::Key& key) {
     for (auto& entry : frames_) {
         if (entry.first == key) return &entry;
     }

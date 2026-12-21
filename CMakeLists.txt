@@ -21,6 +21,7 @@ target_sources(motiondbg_core PRIVATE
     src/shared/logging.cpp
 
     #utils
+    src/utils/formatting.h
     src/utils/location_format_helper.h
     src/utils/string_helpers.h
     src/utils/string_helpers.cpp
@@ -39,6 +40,8 @@ target_sources(motiondbg_core PRIVATE
     src/debug_engine/gdb/stop_event.cpp
     src/debug_engine/gdb/frame_symbols.h
     src/debug_engine/gdb/frame_symbols.cpp
+    src/debug_engine/gdb/frame_symbols_printing.h
+    src/debug_engine/gdb/frame_symbols_printing.cpp
 
     #debug_engine/state
     src/debug_engine/state/gdb_interface.h
@@ -47,8 +50,8 @@ target_sources(motiondbg_core PRIVATE
     src/debug_engine/state/handler.cpp
     src/debug_engine/state/frame_handler.h
     src/debug_engine/state/frame_handler.cpp
-    #src/debug_engine/state/var_tracker.h
-    #src/debug_engine/state/var_tracker.cpp
+    src/debug_engine/state/var_tracker.h
+    src/debug_engine/state/var_tracker.cpp
 )
 
 target_include_directories(motiondbg_core PUBLIC src)

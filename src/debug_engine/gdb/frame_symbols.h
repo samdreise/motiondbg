@@ -30,8 +30,8 @@ struct Block {
     };
 
     Block::Key key;
-    std::vector<Block::Symbol> symbols;
-    VTree vtree;
+    std::vector<Block::Symbol> symbols; // from -mdbg-list-frame-blocks
+    VTree vtree;    // filled with var-create from the symbols ^^^^
 
 };
 
@@ -58,7 +58,7 @@ public:
     struct Info {
         std::string func;
         std::string linkage;
-        uint32_t level;         // position on stack at this stop
+        uint32_t level = 0;     // position on stack at this stop
     };
 
     Frame() = default;
@@ -79,18 +79,20 @@ private:
 
 };
 
-using StackFrame = std::pair<Frame::Key, std::optional<Frame>>;
+using KeyedStackFrame   = std::pair<Frame::Key, std::optional<Frame>>;
+using StackFrames       = std::vector<KeyedStackFrame>;
+
 
 class CallStack {
 public:
-    Result<std::vector<StackFrame>> update(const mi::Value& v, uint32_t thread_id);
-    StackFrame* find(const Frame::Key& key);
+    Result<StackFrames> update(const mi::Value& v, uint32_t thread_id);
+    KeyedStackFrame* find_frame(const Frame::Key& key);
 
-    const std::vector<StackFrame>& frames() const { return frames_; }
+    const StackFrames& frames() const { return frames_; }
     size_t persistent() const { return persistent_; } // count of frames (from main() / 'root' up) that were not deleted
 
 private:
-    std::vector<StackFrame> frames_;
+    StackFrames frames_;
     size_t persistent_ = 0;
 };
 
