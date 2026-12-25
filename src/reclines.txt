@@ -1,1 +1,0 @@
-^done,locals=[name="array",name="ez_int",name="some_text",name="struct_object"]

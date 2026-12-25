@@ -1,8 +1,8 @@
 #include <string>
-#include "debug_engine/state/gdb_interface.h"
+#include "mdbg/bridge/interface.h"
 #include "debug_engine/state/frame_handler.h"
 #include "debug_engine/state/var_tracker.h"
-#include "shared/error_log.h"
+#include "mdbg/format/error/error_log.h"
 
 
 int main() {
@@ -26,8 +26,10 @@ int main() {
 
     gdb.request_exec_command("-exec-run");
     gdb.pump_until_idle();
+
     gdb.request_exec_command("-exec-continue");
     gdb.pump_until_idle();
+
     gdb.request_exec_command("-exec-continue");
     gdb.pump_until_idle();
 
