@@ -2,72 +2,45 @@
 
 #include <string>
 #include "mdbg/mi/parser.h"
+#include "mdbg/state/frame.h"
 #include "mdbg/state/variable.h"
-#include "mdbg/bridge/handler.h"
+#include "mdbg/session/handler.h"
 #include "mdbg/format/error/error.h"
-#include "debug_engine/gdb/frame_symbols_printing.h"
 
 
 namespace mdbg {
 
 
 /**
- * @brief - builds and updates the tree of locals (gdb_.state.locals) for the current frame
+ * @brief - creates the VNodes for every symbol on the callstack
  *
- *   get_locals()   -stack-list-locals  -> on_locals_listed()   >> Sends -var-create for each local
- *                  to create the top/root level local variable object in the VNode tree.
+ *   on_stopped()   -var-create          -> on_root_created()      links the root VNode to its VSymbol,
+ *                                                                 then requests the root's children
  *
- *                  -var-create                  -> on_var_created()       Adds the top/root level 
- *                  variable to the VNodeTree. If numchild != 0, we then request -var-list-chilren
- *                  for this VNode's vnode.name
+ *                  -var-list-children   -> on_children_listed()   adds one level of children to the root
  *
- *                  -var-list-children           -> on_children_listed()   parses all child VNodes from
- *                  the response, then adds the created children to their parent so they can be logically
- *                  displayed as a tree. This layers is called, recursively on children of children
- *                  to fully build out the VNodeTree.
- *           
- *
- *   on_stopped()   -var-update --all-values *   -> on_var_update()        updates values / scope
- *
- * Callbacks capture NodeIDs, never VNode& / VNode* - the tree can grow (and move its nodes) before a reply arrives.
+ * Callbacks generally should capture keys and names to avoid dangling pointers
  */
 class VarTracker : public Handler {
 public:
-    explicit VarTracker (Interface& gdb) :  Handler("VarHandler", gdb) {}
+    explicit VarTracker (Interface& gdb) :  Handler("VarTracker", gdb) {}
 
     void on_stopped() override;
-    void update();
-    void get_var_updates();
 
-
-    Result<> on_variables_listed(const mi::Response& response);
-    Result<> on_var_created(const mi::Response& response, std::string var_exp, bool is_arg = false, bool is_shadowed = false);
-    Result<> on_var_update(const mi::Response& response);
-    Result<> on_children_listed(const mi::Response& response, VNode* parent);
-
-    Result<> on_vroot_created(const mi::Response& response, const Block::Symbol& symbol, const Block::Key& bk, const Frame::Key& fk);
 private:
 
-    template<typename T>
-    void log_object(T& object) {
-        utl::print_object(log_os_, 0, object);
-    }
+    CallStack& stack() { return gdb_.callstack; }
 
-    void get_frame_vars(const Frame& frame);
-    void request_vroot_creation(const Block::Symbol& symbol, const Block::Key& bk, const Frame::Key& fk);
+    void request_frame_vars(const Frame& frame);
 
-    CallStack& callstack() { return gdb_.callstack; }
-    bool flag = true;
+    void request_root(const VSymbol& symbol, const Block::Key& bk, const Frame::Key& fk);
+    Result<> on_root_created(const mi::Response& response, const std::string& display_name, const Block::Key& bk, const Frame::Key& fk);
 
-    void request_children(VNode* vnode, std::optional<std::string_view> name = std::nullopt);
-    void set_var_update_range(const std::string& name); // call for all dynamic varobj
-    
+    // listed_name differs from parent_name only for access specifiers, ie listing "var1.public" adds children to "var1"
+    void request_children(const std::string& parent_name, const std::string& listed_name, bool dynamic);
+    Result<> on_children_listed(const mi::Response& response, const std::string& parent_name);
 
 };
 
 
-
 } // namespace mdbg
-
-
-

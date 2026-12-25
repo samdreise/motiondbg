@@ -1,23 +1,21 @@
 #pragma once
 
-#include <map>
-#include "mdbg/bridge/handler.h"
+#include "mdbg/session/handler.h"
 #include "mdbg/format/error/error.h"
 #include "mdbg/state/frame.h"
 #include "mdbg/mi/parser.h"
-#include "mdbg/format/error/error.h"
 
 
 
 namespace mdbg {
 
-class FrameHandler : public Handler 
+class FrameHandler : public Handler
 {
 public:
     explicit FrameHandler (Interface& gdb) :  Handler("FrameHandler", gdb) {}
 
     void on_stopped() override;
-       
+
 
 private:
     CallStack& stack() { return gdb_.callstack; }
@@ -26,6 +24,8 @@ private:
 
     void request_frame_blocks(const Frame::Key& key, size_t level);
     Result<> on_frame_blocks_listed(const mi::Response& response, const Frame::Key& key);
+
+    Result<> delete_frame_vars(Frame& frame);
 
 };
 
