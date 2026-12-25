@@ -32,8 +32,8 @@ constexpr const char* GDB_MI3_ARGS[] = {
     "-iex", "set pagination off",
     "-iex", "set async on",
     "-iex", "python gdb.execute_mi('-enable-pretty-printing')",
-    "-iex", "source /home/sjd/Projects/motiondbg/src/py_scripts/mi_frame_keys.py",
-    "-iex", "source /home/sjd/Projects/motiondbg/src/py_scripts/mi_frame_blocks.py",
+    "-iex", "source " MDBG_PY_DIR "/mi_frame_keys.py",
+    "-iex", "source " MDBG_PY_DIR "/mi_frame_blocks.py",
 };
 
 

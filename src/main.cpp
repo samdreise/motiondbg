@@ -1,7 +1,7 @@
 #include <string>
-#include "mdbg/bridge/interface.h"
-#include "debug_engine/state/frame_handler.h"
-#include "debug_engine/state/var_tracker.h"
+#include "mdbg/interface.h"
+#include "mdbg/session/frame_tracker.h"
+#include "mdbg/session/var_tracker.h"
 #include "mdbg/format/error/error_log.h"
 
 
@@ -26,10 +26,8 @@ int main() {
 
     gdb.request_exec_command("-exec-run");
     gdb.pump_until_idle();
-
     gdb.request_exec_command("-exec-continue");
     gdb.pump_until_idle();
-
     gdb.request_exec_command("-exec-continue");
     gdb.pump_until_idle();
 

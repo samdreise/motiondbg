@@ -14,44 +14,48 @@ set(MOTIONDBG_WARNINGS
 add_library(motiondbg_core STATIC)
 
 target_sources(motiondbg_core PRIVATE
-    #shared
-    src/shared/error.h
-    src/shared/error_log.h
-    src/shared/logging.h
-    src/shared/logging.cpp
-
     #utils
-    src/utils/formatting.h
-    src/utils/location_format_helper.h
-    src/utils/string_helpers.h
-    src/utils/string_helpers.cpp
-    src/utils/trace.h
+    src/mdbg/utils/string_helpers.h
+    src/mdbg/utils/string_helpers.cpp
+    src/mdbg/utils/trace.h
 
-    #debug_engine/gdb
-    src/debug_engine/gdb/gdb_handler.h
-    src/debug_engine/gdb/gdb_handler.cpp
-    src/debug_engine/gdb/mi_records.h
-    src/debug_engine/gdb/mi_records.cpp
-    src/debug_engine/gdb/mi_record_parser.h
-    src/debug_engine/gdb/mi_record_parser.cpp
-    src/debug_engine/gdb/variable_nodes.h
-    src/debug_engine/gdb/variable_nodes.cpp
-    src/debug_engine/gdb/stop_event.h
-    src/debug_engine/gdb/stop_event.cpp
-    src/debug_engine/gdb/frame_symbols.h
-    src/debug_engine/gdb/frame_symbols.cpp
-    src/debug_engine/gdb/frame_symbols_printing.h
-    src/debug_engine/gdb/frame_symbols_printing.cpp
+    #format
+    src/mdbg/format/formatting.h
+    src/mdbg/format/location_format.h
+    src/mdbg/format/error/error.h
+    src/mdbg/format/error/error_log.h
+    src/mdbg/format/logging/logging.h
+    src/mdbg/format/logging/logging.cpp
+    src/mdbg/format/printers/print_objects.h
+    src/mdbg/format/printers/print_objects.cpp
 
-    #debug_engine/state
-    src/debug_engine/state/gdb_interface.h
-    src/debug_engine/state/gdb_interface.cpp
-    src/debug_engine/state/handler.h
-    src/debug_engine/state/handler.cpp
-    src/debug_engine/state/frame_handler.h
-    src/debug_engine/state/frame_handler.cpp
-    src/debug_engine/state/var_tracker.h
-    src/debug_engine/state/var_tracker.cpp
+    #mi
+    src/mdbg/mi/records.h
+    src/mdbg/mi/records.cpp
+    src/mdbg/mi/parser.h
+    src/mdbg/mi/parser.cpp
+
+    #bridge
+    src/mdbg/bridge/gdb_bridge.h
+    src/mdbg/bridge/gdb_bridge.cpp
+    src/mdbg/interface.h
+    src/mdbg/interface.cpp
+    src/mdbg/session/handler.h
+    src/mdbg/session/handler.cpp
+
+    #state
+    src/mdbg/state/frame.h
+    src/mdbg/state/frame.cpp
+    src/mdbg/state/variable.h
+    src/mdbg/state/variable.cpp
+    src/mdbg/state/stop_event.h
+    src/mdbg/state/stop_event.cpp
+
+    #session
+    src/mdbg/session/frame_tracker.h
+    src/mdbg/session/frame_tracker.cpp
+    src/mdbg/session/var_tracker.h
+    src/mdbg/session/var_tracker.cpp
 )
 
 target_include_directories(motiondbg_core PUBLIC src)
@@ -59,6 +63,7 @@ target_compile_features(motiondbg_core PUBLIC cxx_std_23)
 target_compile_options(motiondbg_core PRIVATE ${MOTIONDBG_WARNINGS})
 target_compile_definitions(motiondbg_core PUBLIC 
     MDBG_LOG_DIR="${CMAKE_SOURCE_DIR}/logs"
+    MDBG_PY_DIR="${CMAKE_SOURCE_DIR}/src/mdbg/py"
 )
 
 
@@ -73,17 +78,18 @@ find_package(GTest REQUIRED)
 
 add_executable(unit_tests
     tests/utils/string_helpers_test.cpp
-    tests/debug_engine/mi3_parsing/record_test.cpp
-    tests/debug_engine/mi3_parsing/record_parser_tests.cpp
-    #tests/debug_engine/gdb/variable_nodes_test.cpp
-    #tests/debug_engine/gdb/stop_event_test.cpp
-    tests/debug_engine/gdb/frame_symbols_test.cpp
-    tests/debug_engine/gdb/test_helpers.h
+    tests/mi/records_test.cpp
+    tests/mi/parser_test.cpp
+    tests/state/variable_test.cpp
+    tests/state/stop_event_test.cpp
+    tests/state/frame_test.cpp
+    tests/support/helpers.h
 )
+target_include_directories(unit_tests PRIVATE tests)
 target_link_libraries(unit_tests PRIVATE motiondbg_core GTest::gtest_main)
 target_compile_options(unit_tests PRIVATE ${MOTIONDBG_WARNINGS})
 target_compile_definitions(unit_tests PRIVATE
-    MILINES_PATH="${CMAKE_SOURCE_DIR}/tests/debug_engine/mi3_parsing/milines.txt"
+    MILINES_PATH="${CMAKE_SOURCE_DIR}/tests/mi/milines.txt"
 )
 
 include(GoogleTest)
