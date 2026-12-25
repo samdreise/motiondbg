@@ -1,4 +1,4 @@
-#include "frame_symbols_printing.h"
+#include "mdbg/format/printers/print_objects.h"
 
 
 namespace utl {
@@ -20,12 +20,13 @@ void print_object(std::ostream& os, size_t indent, const Block::Key& bk, bool mu
     out.println("}}");
 }
 
-void print_object(std::ostream& os, size_t indent, const Block::Symbol& symbol) {
+void print_object(std::ostream& os, size_t indent, const VSymbol& symbol) {
     IndentOStream out{indent, os};
     IndentOStream inner{indent + 1, os};
 
-    out.println("Symbol={{");
-    inner.println("{:c=y}", KeyValue{"name", symbol.name});
+    out.println("VSymbol={{");
+    inner.println("{:c=y}", KeyValue{"display_name", symbol.display_name});
+    if (symbol.gdb_name) inner.println("{:c=y}", KeyValue{"gdb_name", *symbol.gdb_name});
     if (symbol.pin) inner.println("{:c=y}", KeyValue{"pin", *symbol.pin});
     inner.println("{:c=y}", KeyValue{"line", symbol.line});
     inner.println("{:c=y}", KeyValue{"arg", symbol.arg});
@@ -40,13 +41,12 @@ void print_object(std::ostream& os, size_t indent, const Block& block) {
     out.println("Block={{");
     print_object(os, indent + 1, block.key, false);
 
-    inner.println("symbols=[");
-    for (const auto& symbol : block.symbols) {
+    inner.println("vsymbols=[");
+    for (const auto& [display_name, symbol] : block.vsymbols.symbols()) {
         print_object(os, indent + 2, symbol);
     }
     inner.println("]");
 
-    // TODO - print vtree
     out.println("}}");
 }
 
@@ -99,7 +99,6 @@ void print_object(std::ostream& os, size_t indent, const Frame& frame) {
     }
     inner.println("]");
 
-    // TODO - print vtree
     out.println("}}");
 }
 

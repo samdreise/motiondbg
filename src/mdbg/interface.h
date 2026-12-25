@@ -12,7 +12,7 @@
 #include "mdbg/state/variable.h" // vnode
 #include "mdbg/format/error/error.h"
 #include "mdbg/format/error/error_log.h"
-#include "mdbg/state/stop_record.h"
+#include "mdbg/state/stop_event.h"
 #include "mdbg/format/logging/logging.h"
 #include "mdbg/state/frame.h"
 
@@ -73,7 +73,6 @@ private:
 
     // callback commands
     Result<> on_exec_confirmation(const mi::Response& response);
-    Result<> on_depth_listed(const mi::Response& response);
 
     std::vector<Pending> send_queue_; // dumped on send_commands()
 
@@ -89,7 +88,6 @@ private:
     StatusLogger log_;
 
     size_t next_command_token_ = 1;
-    size_t next_frame_token = 1;
     bool target_running_ = false; // true if ^running, cleared by *stopped - pump_until_idle() waits for stop
 
 };

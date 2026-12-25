@@ -2,7 +2,7 @@
 
 
 #include <ostream>
-#include "frame_symbols.h"
+#include "mdbg/state/frame.h"
 #include "mdbg/format/formatting.h"
 
 
@@ -11,7 +11,7 @@ namespace utl {
 using namespace mdbg;
 
 void print_object(std::ostream& os, size_t indent, const Block::Key& bk, bool multiline = true);
-void print_object(std::ostream& os, size_t indent, const Block::Symbol& symbol);
+void print_object(std::ostream& os, size_t indent, const VSymbol& symbol);
 void print_object(std::ostream& os, size_t indent, const Block& block);
 
 void print_object(std::ostream& os, size_t indent, const Frame::Key& fk, bool multiline = true);

@@ -53,10 +53,10 @@ enum class ErrorKind : int_fast8_t {
     ReadBadField,           // text inside a given field could not be processed further (could not unescape, could not convert to number etc)
     UnexpectedValueField,   // line parsed syntactically fine but parsed contents did not map to what we expected (wrong type, missing field)
 
-    VRootLookupFailed,      // couldn't find a VRoot in our own VTree's roots_ map ( unkown name, already deleted? )
-    VRootAlreadyExists,     // tried to add a VRoot whose name is already in the VTree's roots_ map
-    VNodeLookupFailed,      // couldn't find a VNode in our own VTree nodes_ map (unknown name, already deleted? etc)
-    VNodeAlreadyExists,     // tried to add a VNode whose name is already in the VTree's nodes_ map
+    VSymbolLookupFailed,    // couldn't find a VSymbol in the block's ScopedVSymbols (unknown display_name)
+    VSymbolAlreadyExists,   // tried to add a VSymbol whose display_name is already in the block's ScopedVSymbols
+    VNodeLookupFailed,      // couldn't find a VNode in the NodeRegistry (unknown gdb_name, already deleted? etc)
+    VNodeAlreadyExists,     // tried to add a VNode whose gdb_name is already in the NodeRegistry
 
     UnexpectedResultClass,  // eg got something other than ^running for -exec-run
     GdbRuntime,             // tried to start gdb when it already has an existing child process
@@ -77,8 +77,8 @@ constexpr std::string_view get_error_kind_as_string(ErrorKind kind) {
         case ErrorKind::ReadBadField:           return "ReadBadField";
         case ErrorKind::UnexpectedValueField:   return "UnexpectedValueField";
 
-        case ErrorKind::VRootLookupFailed:      return "VRootLookupFailed";
-        case ErrorKind::VRootAlreadyExists:     return "VRootAlreadyExists";
+        case ErrorKind::VSymbolLookupFailed:    return "VSymbolLookupFailed";
+        case ErrorKind::VSymbolAlreadyExists:   return "VSymbolAlreadyExists";
         case ErrorKind::VNodeLookupFailed:      return "VNodeLookupFailed";
         case ErrorKind::VNodeAlreadyExists:     return "VNodeAlreadyExists";
 

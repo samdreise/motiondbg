@@ -1,10 +1,10 @@
-#include "mdbg/bridge/interface.h"
+#include "mdbg/interface.h"
 #include "mdbg/mi/parser.h"
 #include "mdbg/mi/records.h"
 #include "mdbg/format/error/error.h"
 #include "mdbg/format/logging/logging.h"
 #include "mdbg/utils/string_helpers.h"
-#include "mdbg/bridge/handler.h"
+#include "mdbg/session/handler.h"
 
 namespace mdbg {
 
