@@ -1,4 +1,5 @@
 #include "mdbg/session/var_tracker.h"
+#include "mdbg/state/frame.h"
 #include <cassert>
 #include <format>
 #include <print>
@@ -18,11 +19,6 @@ bool is_access_specifier(const VNode& vnode) {
 // instead of listing an actual value for numchild (may be 0)
 // so we look for numchild > 0 or dynamic=1 as our signal
 // for a given VNode having children
-//
-// Asking for a range, ie "-var-list-children var1 0 100", only limits the work for dynamic
-// objects (std::vector etc). For a plain array (int a[5000000]) gdb first creates a varobj for
-// every element and only then replies with the 100 asked for, so it stalls and eats memory.
-// Hence plain objects with too many children are not listed at all.
 bool may_list_children(const VNode& vnode) {
     return vnode.dynamic || (vnode.numchild > 0 && vnode.numchild <= kMaxChildrenPerList);
 }
@@ -36,6 +32,7 @@ void VarTracker::on_stopped() {
         if (frame) request_frame_vars(*frame);
     }
 }
+
 
 void VarTracker::request_frame_vars(const Frame& frame) {
     for (const Block& block : frame.blocks()) {
@@ -55,6 +52,7 @@ void VarTracker::request_root(const VSymbol& symbol, const Block::Key& bk, const
         return on_root_created(response, display_name, bk, fk);
     });
 }
+
 
 Result<> VarTracker::on_root_created(const mi::Response& response, const std::string& display_name, const Block::Key& bk, const Frame::Key& fk) {
     auto vnode = VNode::from(response.get());   if (!vnode) return add_fail_context(vnode, "Could not read root VNode of '{}'", display_name);
@@ -87,6 +85,7 @@ void VarTracker::request_children(const std::string& parent_name, const std::str
     });
 }
 
+
 Result<> VarTracker::on_children_listed(const mi::Response& response, const std::string& parent_name) {
     VNode* parent = stack().nodes().find(parent_name);  if (!parent) return {}; // went out of scope before the reply arrived
 
@@ -108,6 +107,16 @@ Result<> VarTracker::on_children_listed(const mi::Response& response, const std:
     parent->print(log_os_);
 
     return {};
+}
+
+
+void VarTracker::on_frame_loaded(const Frame::Key& fk) {
+
+    auto keyframe = stack().find_frame(fk);     if (!keyframe) return;
+    auto& [key, frame] = *keyframe;             if (!frame) return;
+
+    request_frame_vars(*frame);
+
 }
 
 

@@ -36,6 +36,7 @@ Result<> FrameHandler::on_frame_keys_listed(const mi::Response& response) {
 
     for (size_t i = stack().persistent(); i < frames.size(); i++) {
         request_frame_blocks(frames[i].first, frame_level(frames, i));
+        
     }
 
     for (auto& [key, frame] : *removed) {
@@ -75,6 +76,8 @@ Result<> FrameHandler::on_frame_blocks_listed(const mi::Response& response, cons
     std::println(log_os_, "loaded func={}, cfa={}, blocks={}, symbols={}", key.func, key.call_frame_address, frame->blocks().size(), symbol_count);
     utl::print_object(log_os_, 0, *frame);
     entry->second = std::move(*frame);
+
+    gdb_.frame_loaded(key); // emit the frame_loaded event (will call self anyways)
 
     return {};
 }

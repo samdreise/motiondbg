@@ -57,6 +57,7 @@ public:
     static Result<Frame> from(const mi::Value& v, uint32_t thread_id, NodeRegistry& nodes);
 
     Block* find_block(const Block::Key& key);   // nullptr if missing
+    std::vector<Block> update_blocks(Frame listed);
 
     auto& blocks()                  { return blocks_; }
     const auto& blocks()    const   { return blocks_; }
@@ -86,8 +87,8 @@ public:
 
     const StackFrames& frames() const { return frames_; }
     size_t persistent() const { return persistent_; } // count of frames (from main() / 'root' up) that were not deleted
-
-
+    
+    std::vector<Block> update_blocks(Frame listed); 
 
     // --- Creating Variables --- //
 
@@ -95,7 +96,7 @@ public:
 
 private:
 
-    NodeRegistry nodes_; // declared before frames_ so that it outlives every block referencing it
+    NodeRegistry nodes_; // declared before frames_ for block referencing purposes
 
     StackFrames frames_;
     size_t persistent_ = 0;

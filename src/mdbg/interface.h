@@ -45,6 +45,7 @@ public:
     bool idle() const;  // true when nothing is queued to send, there are no awaited respones and the target isn't running
     bool pump_until_idle(std::chrono::milliseconds timeout = std::chrono::milliseconds(3000)); // tests / startup only (outside of program loop)
 
+    void frame_loaded(const Frame::Key& fk);
 
     void report_error(const Error& error) { error_h_.report(error); }
     std::ostream& log_os() { return log_.os(); }

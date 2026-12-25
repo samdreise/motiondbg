@@ -76,7 +76,33 @@ Block* Frame::find_block(const Block::Key& key) {
 }
 
 
+std::vector<Block> Frame::update_blocks(Frame listed) {
 
+    // get the number of identical blocks between listed frame and current frame
+    size_t n = 0;
+    while (n < blocks_.size() && n < listed.blocks_.size() && blocks_[n].key == listed.blocks_[n].key) { 
+        ++n;
+    }
+
+    std::vector<Block> removed;
+    removed.reserve(blocks_.size() - n); // reserve space for all different blocks
+
+    while (blocks_.size() > n) {
+        removed.push_back(std::move(blocks_.back())); // pop the different block off the back of this frame's blocks until we get to the matched base segment
+        blocks_.pop_back();
+    }
+
+    for (size_t i{ n } ; i < listed.blocks_.size(); ++i) { 
+        blocks_.push_back(std::move(listed.blocks_[i])); // append the new blocks to the end of the recently shortened 
+    }
+    
+    
+
+    return removed;
+
+    
+
+}
 
 Result<StackFrames> CallStack::update_frames(const mi::Value& v, uint32_t thread_id) {
     if (!v.is_tuple()) return fail(ErrorKind::UnexpectedValueField, "CallStack must be updated from a mi::Value of mi::Value::Tuple type");

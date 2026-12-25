@@ -76,6 +76,14 @@ bool Interface::pump_until_idle(std::chrono::milliseconds timeout) {
 
 }
 
+void Interface::frame_loaded(const Frame::Key& fk) {
+
+    for (auto& handler : handlers_) {
+        
+    }
+
+}
+
 void Interface::send_commands() {
     for (const Pending& p : send_queue_) {
 

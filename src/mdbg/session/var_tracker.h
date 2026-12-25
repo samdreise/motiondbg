@@ -27,6 +27,7 @@ public:
 
     void on_stopped() override;
 
+
 private:
 
     CallStack& stack() { return gdb_.callstack; }

@@ -11,6 +11,7 @@ public:
     virtual ~Handler() { gdb_.remove_handler(*this); }
 
     virtual void on_stopped() {};
+    virtual void on_callstack_updated() {};
 
 
     Handler(const Handler&) = delete;
