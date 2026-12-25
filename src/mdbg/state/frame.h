@@ -1,62 +1,42 @@
 #pragma once
 
-#include <compare>
-#include <cstddef>
-#include <cstdint>
 #include <optional>
 #include <string>
+#include <type_traits>
+#include <utility>
 #include <vector>
-
 #include "mdbg/format/error/error.h"
-#include "mdbg/mi/parser.h"
-
+#include "mdbg/state/variable.h"
 
 namespace mdbg {
 
-/**
- * @brief - one lexical scope of a frame, and the names of the variables which live in it.
- *
- * A Block never owns its variables, 'roots' are names to be looked up in the NodeMap. When the block
- * closes each name is deleted from both the NodeMap and gdb (VarTracker::close_block)
- */
-struct Block {
 
-    using Id = size_t; // unique for the whole session, given out by the CallStack. 0 = not on the stack
+struct Block {
 
     struct Key {
         std::string start;
         std::string end;
-        size_t depth;   // 0 = the function's own scope, counting up as blocks nest
-
+        size_t depth;
         auto operator<=>(const Block::Key&) const = default;
     };
 
-    struct Symbol {
-        std::string name;
-        std::optional<std::string> pin; // gdb convenience variable holding the symbol's address, missing if it has none (register / optimized out)
-
-        size_t line; // TODO : display an <undeclared> tag if we are not past this function line yet
-        bool arg = false;
-        bool optimized_out = false; // TODO add handling for optimized out variables
-
-        static Result<Symbol> from(const mi::Value& v);
-    };
 
     Block::Key key;
-    std::vector<Block::Symbol> symbols; // from -mdbg-list-frame-blocks
+    ScopedVSymbols vsymbols; // from -mdbg-list-frame-blocks
 
-    Block::Id id = 0;
-    std::vector<std::string> roots;     // varobj names of this block's variables
 };
 
 
-struct Frame {
+class Frame {
+public:
 
     struct Key {
+        // from -mdbg-list-frame-blocks
         std::string call_frame_address;     // from mi responses 'stack' field
         std::string start_address;          // from mi responses 'code' field
 
-        uint32_t thread_id;                 // from the stop
+        // from StopEvent
+        uint32_t thread_id;
         bool inline_frame = false;
 
         //TODO - move func() out of Frame::Key ?
@@ -67,12 +47,62 @@ struct Frame {
         auto operator<=>(const Frame::Key&) const = default;
     };
 
-    Frame::Key key;
-    std::string pc;             // where execution is within the frame, decides which blocks are open
-    std::vector<Block> blocks;  // outermost (function scope) first, empty until -mdbg-list-frame-blocks replies
+    struct Info {
+        std::string func;
+        std::string linkage;
+        uint32_t level = 0;     // position on stack at this stop
+    };
 
-    // from the response of -mdbg-list-frame-blocks
-    static Result<Frame> from(const mi::Value& v, uint32_t thread_id);
+    Frame() = default;
+    static Result<Frame> from(const mi::Value& v, uint32_t thread_id, NodeRegistry& nodes);
+
+    Block* find_block(const Block::Key& key);   // nullptr if missing
+
+    auto& blocks()                  { return blocks_; }
+    const auto& blocks()    const   { return blocks_; }
+    const auto& key()       const   { return key_; }
+    const auto& info()      const   { return info_; }
+
+private:
+
+    Frame::Key key_;
+    Frame::Info info_;
+    std::vector<Block> blocks_;
+
 };
 
-} // namespace mdbg
+
+using KeyedStackFrame   = std::pair<Frame::Key, std::optional<Frame>>;
+using StackFrames       = std::vector<KeyedStackFrame>;
+
+
+class CallStack {
+public:
+
+    // --- Managing Callstack's frames --- //
+
+    Result<StackFrames> update_frames(const mi::Value& v, uint32_t thread_id);
+    KeyedStackFrame* find_frame(const Frame::Key& key);
+
+    const StackFrames& frames() const { return frames_; }
+    size_t persistent() const { return persistent_; } // count of frames (from main() / 'root' up) that were not deleted
+
+
+
+    // --- Creating Variables --- //
+
+    NodeRegistry& nodes() { return nodes_; }
+
+private:
+
+    NodeRegistry nodes_; // declared before frames_ so that it outlives every block referencing it
+
+    StackFrames frames_;
+    size_t persistent_ = 0;
+};
+
+// bad things happen if the CallStack moves...
+static_assert(!std::is_move_constructible_v<CallStack> && !std::is_move_assignable_v<CallStack>);
+
+
+}
