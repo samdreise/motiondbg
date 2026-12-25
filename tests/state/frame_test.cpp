@@ -37,9 +37,11 @@ constexpr std::string_view OPTIMIZED_REGISTER_AND_OPTIMIZED_OUT =
     R"MI(^done,func="scaled(int)",linkage="_Z6scaledi",level="1",stack="0x7fffffffd950",code="0x0000555555555140",inline_frame="0",pc="0x55555555514a",blocks=[{depth="0",start="0x555555555140",end="0x55555555514d",symbols=[{name="x",line="3",arg="1",optimized_out="1"},{name="y",line="4",arg="0",optimized_out="0"},{name="z",line="5",arg="0",optimized_out="1"}]}])MI";
 
 
+NodeRegistry registry;
+
 Result<Frame> parse_frame(std::string_view line, uint32_t thread_id = 1) {
     mi::Response response{ mi::Record::from(std::string{ line }).value() };
-    return Frame::from(response.get(), thread_id);
+    return Frame::from(response.get(), thread_id, registry);
 }
 
 
@@ -61,7 +63,7 @@ constexpr std::string_view STOP_IN_DEPTH3_FROM_DEPTH1 =
 
 Result<std::vector<KeyedStackFrame>> update_stack(CallStack& stack, std::string_view line, uint32_t thread_id = 1) {
     mi::Response response{ mi::Record::from(std::string{ line }).value() };
-    return stack.update(response.get(), thread_id);
+    return stack.update_frames(response.get(), thread_id);
 }
 
 } // namespace
@@ -70,11 +72,11 @@ Result<std::vector<KeyedStackFrame>> update_stack(CallStack& stack, std::string_
 TEST(Frame, FailsWhenNotATuple) {
     mi::Response response{ mi::Record::from(std::string{ PONG_FIRST_CALL }).value() };
 
-    auto from_string = Frame::from(*response.find("stack"), 1);
+    auto from_string = Frame::from(*response.find("stack"), 1, registry);
     ASSERT_FALSE(from_string);
     EXPECT_EQ(from_string.error().kind, ErrorKind::UnexpectedValueField);
 
-    auto from_list = Frame::from(*response.find("blocks"), 1);
+    auto from_list = Frame::from(*response.find("blocks"), 1, registry);
     ASSERT_FALSE(from_list);
     EXPECT_EQ(from_list.error().kind, ErrorKind::UnexpectedValueField);
 }
@@ -139,10 +141,11 @@ TEST(Frame, ReadsPinnedArg) {
     auto frame = parse_frame(PONG_FIRST_CALL);
 
     ASSERT_TRUE(frame);
-    ASSERT_EQ(frame->blocks()[0].symbols.size(), 1u);
+    const auto& symbols = frame->blocks()[0].vsymbols.symbols();
+    ASSERT_EQ(symbols.size(), 1u);
 
-    const auto& symbol = frame->blocks()[0].symbols[0];
-    EXPECT_EQ(symbol.name, "pong_in");
+    const auto& symbol = symbols.at("pong_in");
+    EXPECT_EQ(symbol.display_name, "pong_in");
     EXPECT_EQ(symbol.line, 25u);
     EXPECT_TRUE(symbol.arg);
     EXPECT_FALSE(symbol.optimized_out);
@@ -154,37 +157,37 @@ TEST(Frame, ReadsShadowedSymbolsInEachBlock) {
 
     ASSERT_TRUE(frame);
     ASSERT_EQ(frame->blocks().size(), 3u);
-    ASSERT_EQ(frame->blocks()[0].symbols.size(), 1u);
-    ASSERT_EQ(frame->blocks()[1].symbols.size(), 1u);
-    ASSERT_EQ(frame->blocks()[2].symbols.size(), 1u);
 
-    EXPECT_EQ(frame->blocks()[0].symbols[0].name, "num");
-    EXPECT_EQ(frame->blocks()[0].symbols[0].line, 15u);
-    EXPECT_EQ(frame->blocks()[0].symbols[0].pin, "$mdbg_pin_0");
+    const auto& inner  = frame->blocks()[0].vsymbols.symbols();
+    const auto& middle = frame->blocks()[1].vsymbols.symbols();
+    const auto& outer  = frame->blocks()[2].vsymbols.symbols();
+    ASSERT_EQ(inner.size(), 1u);
+    ASSERT_EQ(middle.size(), 1u);
+    ASSERT_EQ(outer.size(), 1u);
 
-    EXPECT_EQ(frame->blocks()[1].symbols[0].name, "num");
-    EXPECT_EQ(frame->blocks()[1].symbols[0].line, 13u);
-    EXPECT_EQ(frame->blocks()[1].symbols[0].pin, "$mdbg_pin_1");
+    EXPECT_EQ(inner.at("num").line, 15u);
+    EXPECT_EQ(inner.at("num").pin, "$mdbg_pin_0");
 
-    EXPECT_EQ(frame->blocks()[2].symbols[0].name, "num");
-    EXPECT_EQ(frame->blocks()[2].symbols[0].line, 11u);
-    EXPECT_EQ(frame->blocks()[2].symbols[0].pin, "$mdbg_pin_2");
+    EXPECT_EQ(middle.at("num").line, 13u);
+    EXPECT_EQ(middle.at("num").pin, "$mdbg_pin_1");
+
+    EXPECT_EQ(outer.at("num").line, 11u);
+    EXPECT_EQ(outer.at("num").pin, "$mdbg_pin_2");
 }
 
 TEST(Frame, ReadsOptimizedOutLocalWithoutPin) {
     auto frame = parse_frame(DEPTH3_ARG_AND_OPTIMIZED_OUT_LOCAL);
 
     ASSERT_TRUE(frame);
-    ASSERT_EQ(frame->blocks()[0].symbols.size(), 2u);
+    const auto& symbols = frame->blocks()[0].vsymbols.symbols();
+    ASSERT_EQ(symbols.size(), 2u);
 
-    const auto& flag = frame->blocks()[0].symbols[0];
-    EXPECT_EQ(flag.name, "flag");
+    const auto& flag = symbols.at("flag");
     EXPECT_TRUE(flag.arg);
     EXPECT_FALSE(flag.optimized_out);
     EXPECT_EQ(flag.pin, "$mdbg_pin_0");
 
-    const auto& fun = frame->blocks()[0].symbols[1];
-    EXPECT_EQ(fun.name, "fun");
+    const auto& fun = symbols.at("fun");
     EXPECT_EQ(fun.line, 3u);
     EXPECT_FALSE(fun.arg);
     EXPECT_TRUE(fun.optimized_out);
@@ -195,20 +198,18 @@ TEST(Frame, ReadsRegisterLocalWithoutPin) {
     auto frame = parse_frame(OPTIMIZED_REGISTER_AND_OPTIMIZED_OUT);
 
     ASSERT_TRUE(frame);
-    ASSERT_EQ(frame->blocks()[0].symbols.size(), 3u);
+    const auto& symbols = frame->blocks()[0].vsymbols.symbols();
+    ASSERT_EQ(symbols.size(), 3u);
 
-    EXPECT_EQ(frame->blocks()[0].symbols[0].name, "x");
-    EXPECT_TRUE(frame->blocks()[0].symbols[0].arg);
-    EXPECT_TRUE(frame->blocks()[0].symbols[0].optimized_out);
-    EXPECT_EQ(frame->blocks()[0].symbols[0].pin, std::nullopt);
+    EXPECT_TRUE(symbols.at("x").arg);
+    EXPECT_TRUE(symbols.at("x").optimized_out);
+    EXPECT_EQ(symbols.at("x").pin, std::nullopt);
 
-    EXPECT_EQ(frame->blocks()[0].symbols[1].name, "y");
-    EXPECT_FALSE(frame->blocks()[0].symbols[1].optimized_out);
-    EXPECT_EQ(frame->blocks()[0].symbols[1].pin, std::nullopt);
+    EXPECT_FALSE(symbols.at("y").optimized_out);
+    EXPECT_EQ(symbols.at("y").pin, std::nullopt);
 
-    EXPECT_EQ(frame->blocks()[0].symbols[2].name, "z");
-    EXPECT_TRUE(frame->blocks()[0].symbols[2].optimized_out);
-    EXPECT_EQ(frame->blocks()[0].symbols[2].pin, std::nullopt);
+    EXPECT_TRUE(symbols.at("z").optimized_out);
+    EXPECT_EQ(symbols.at("z").pin, std::nullopt);
 }
 
 TEST(Frame, ReadsBlockWithNoSymbols) {
@@ -216,7 +217,7 @@ TEST(Frame, ReadsBlockWithNoSymbols) {
 
     ASSERT_TRUE(frame);
     ASSERT_EQ(frame->blocks().size(), 1u);
-    EXPECT_TRUE(frame->blocks()[0].symbols.empty());
+    EXPECT_TRUE(frame->blocks()[0].vsymbols.symbols().empty());
 }
 
 

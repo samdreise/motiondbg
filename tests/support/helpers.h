@@ -6,11 +6,24 @@
 
 #include "mdbg/mi/parser.h"
 #include "mdbg/mi/records.h"
+#include "mdbg/state/variable.h"
 
 namespace mdbg {
 
 inline mi::Response make_response(std::string line) {
     return mi::Response{ mi::Record::from(std::move(line)).value() };
+}
+
+inline VNode make_vnode(std::string gdb_name) {
+    VNode vnode;
+    vnode.gdb_name = std::move(gdb_name);
+    return vnode;
+}
+
+inline VSymbol make_vsymbol(std::string display_name) {
+    VSymbol vsymbol{};
+    vsymbol.display_name = std::move(display_name);
+    return vsymbol;
 }
 
 

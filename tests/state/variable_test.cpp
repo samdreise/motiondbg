@@ -2,8 +2,6 @@
 #include <gtest/gtest.h>
 #include <format>
 #include <string>
-#include <vector>
-#include "mdbg/mi/records.h"
 #include "mdbg/mi/parser.h"
 #include "mdbg/state/variable.h"
 #include "mdbg/format/error/error.h"
@@ -13,19 +11,6 @@
 
 using namespace mdbg;
 
-namespace {
-
-// Helpers
-
-
-
-VNode make_vnode(std::string line) {
-    mi::Response response = make_response(std::move(line));
-    return VNode::from(response.get()).value();
-}
-
-} // namespace
-
 
 // VNode::from
 TEST(VNode, BuiltFromVarCreateResponse) {
@@ -33,7 +18,7 @@ TEST(VNode, BuiltFromVarCreateResponse) {
     auto vnode = VNode::from(response.get());
 
     ASSERT_TRUE(vnode);
-    EXPECT_EQ(vnode->name, "var1");
+    EXPECT_EQ(vnode->gdb_name, "var1");
     EXPECT_EQ(vnode->value, "42");
     EXPECT_EQ(vnode->type, "int");
     EXPECT_EQ(vnode->numchild, 0u);
@@ -45,8 +30,8 @@ TEST(VNode, BuiltFromChildTuple) {
     auto child = VNode::from(response.find("children")->as_list()->at(0));
 
     ASSERT_TRUE(child);
-    EXPECT_EQ(child->name, "var1.x");
-    EXPECT_EQ(child->exp, "x");
+    EXPECT_EQ(child->gdb_name, "var1.x");
+    EXPECT_EQ(child->display_exp, "x");
     EXPECT_EQ(child->value, "7");
 }
 
@@ -65,7 +50,7 @@ TEST(VNode, MissingOptionalFieldsAreNullopt) {
 
     ASSERT_TRUE(vnode);
     EXPECT_EQ(vnode->value, std::nullopt);
-    EXPECT_EQ(vnode->exp, std::nullopt);
+    EXPECT_EQ(vnode->display_exp, std::nullopt);
     EXPECT_EQ(vnode->numchild, 2u);
 }
 
@@ -75,13 +60,13 @@ TEST(VNode, AccessSpecifierPseudoChildIsBuilt) {
     auto child = VNode::from(response.find("children")->as_list()->at(0));
 
     ASSERT_TRUE(child);
-    EXPECT_EQ(child->exp, "public");
+    EXPECT_EQ(child->display_exp, "public");
     EXPECT_EQ(child->type, std::nullopt);
     EXPECT_EQ(child->value, std::nullopt);
 }
 
 TEST(VNode, FailsWhenMissingKeyFields) {
-    
+
     mi::Response r1 = make_response(R"(^done,numchild="0",value="42")");
     auto no_name = VNode::from(r1.get());
 
@@ -134,7 +119,7 @@ TEST(VNode, DynamicAndFrozenAreOptional) {
     EXPECT_TRUE(present->frozen);
 
     // ###################################################################################
-    
+
     mi::Response r2 = make_response(R"(^done,name="var1",numchild="0",value="42")");
     auto gone = VNode::from(r2.get());
 
@@ -144,24 +129,6 @@ TEST(VNode, DynamicAndFrozenAreOptional) {
 
 }
 
-
-// scope_from_string
-
-TEST(Scope, ParsesEveryGdbValue) {
-    EXPECT_EQ(scope_from_string("true"),    Scope::InScope);
-    EXPECT_EQ(scope_from_string("false"),   Scope::OutOfScope);
-    EXPECT_EQ(scope_from_string("invalid"), Scope::Invalid);
-
-    auto unknown = scope_from_string("bad");
-
-    ASSERT_FALSE(unknown);
-    EXPECT_EQ(unknown.error().kind, ErrorKind::UnexpectedValueField);
-    EXPECT_FALSE(scope_from_string(""));
-
-}
-
-
-
 TEST(VNode, CreateValidDynamicVNode) {
     mi::Response response = make_response(R"(^done,name="var1",numchild="0",value="std::vector of length 0, capacity 0",type="std::vector<std::vector<int, std::allocator<int> >, std::allocator<std::vector<int, std::allocator<int> > > >",thread-id="1",displayhint="array",dynamic="1",has_more="1")");
     auto result = VNode::from(response.get());
@@ -169,7 +136,7 @@ TEST(VNode, CreateValidDynamicVNode) {
     ASSERT_TRUE(result);
 
     VNode vnode = std::move(*result);
-    EXPECT_EQ(vnode.name, "var1");
+    EXPECT_EQ(vnode.gdb_name, "var1");
     EXPECT_EQ(vnode.value, "std::vector of length 0, capacity 0");
     EXPECT_EQ(vnode.type, "std::vector<std::vector<int, std::allocator<int> >, std::allocator<std::vector<int, std::allocator<int> > > >");
 
@@ -177,146 +144,121 @@ TEST(VNode, CreateValidDynamicVNode) {
     ASSERT_TRUE(vnode.has_more);
 }
 
-//TODO
-TEST(VRoot, CreateVrootFromStack) {
-    VRoot vroot;
-}
 
+// NodeRegistry
+TEST(NodeRegistry, CreatesRootAndChildren) {
+    NodeRegistry nodes;
+    auto root  = nodes.create_root(make_vnode("var1"), "point");
+    auto child = nodes.create_child("var1", make_vnode("var1.public.x"));
 
-//TEST(NodeTree, AddRootAndChildren) {
-//
-//    // created some var through -var-create - * my_friendly_variable
-//    mi::Response response = make_response(R"(^done,name="var1",numchild="1",value="{...}",type="point",thread-id="1",has_more="0")");
-//    VTree tree;
-//    auto result = tree.add_root(response.get(), "my_friendly_variable");
-//
-//    ASSERT_TRUE(result);
-//
-//    auto find = tree.get("var1");
-//
-//    ASSERT_TRUE(find);
-//
-//    VNode& var1 = **find;
-//    EXPECT_EQ(var1.parent, nullptr);
-//    EXPECT_EQ(var1.name, "var1");
-//    EXPECT_EQ(var1.exp, std::nullopt);
-//    EXPECT_EQ(var1.numchild, 1lu);
-//    EXPECT_EQ(var1.value, "{...}");
-//    EXPECT_EQ(var1.type, "point");
-//    ASSERT_FALSE(var1.has_more);
-//
-//    mi::Response listed_children = make_response(R"(^done,numchild="2",children=[child={name="var1.public.x",exp="x",numchild="0",value="73728",type="int",thread-id="1"},child={name="var1.public.y",exp="y",numchild="0",value="0",type="int",thread-id="1"}],has_more="0")");
-//    auto x = (*listed_children.get().find("children")).as_list()->at(0);
-//    auto y = (*listed_children.get().find("children")).as_list()->at(1);
-//
-//    auto added_x = tree.add_child(&var1, x);
-//    auto added_y = tree.add_child(&var1, y);
-//
-//    EXPECT_TRUE(added_x);
-//    EXPECT_TRUE(added_y);
-//
-//    auto& var1x = *var1.children[0];
-//    auto& var1y = *var1.children[1];
-//
-//    auto var1x_from_tree = tree.get("var1.public.x");
-//    auto var1y_from_tree = tree.get("var1.public.y");
-//
-//    EXPECT_TRUE(var1x_from_tree);
-//    EXPECT_TRUE(var1y_from_tree);
-//
-//    EXPECT_EQ(*var1x_from_tree, var1.children[0]);
-//    EXPECT_EQ(*var1y_from_tree, var1.children[1]);
-//
-//    EXPECT_EQ(var1x.name, "var1.public.x");
-//    EXPECT_EQ(var1x.exp, "x");
-//    EXPECT_EQ(var1x.numchild, 0lu);
-//    EXPECT_EQ(var1x.value, "73728");
-//    EXPECT_EQ(var1x.type, "int");
-//
-//
-//    EXPECT_EQ(var1y.name, "var1.public.y");
-//    EXPECT_EQ(var1y.exp, "y");
-//    EXPECT_EQ(var1y.numchild, 0lu);
-//    EXPECT_EQ(var1y.value, "0");
-//    EXPECT_EQ(var1y.type, "int");
-//}
-
-
-
-
-/*
-TEST(VNodeTree, ChildrenStillCorrectAfterVectorGrows) {
-    VNodeTree tree;
-    auto root = tree.add(make_vnode(R"(^done,name="var1",numchild="1")"));
     ASSERT_TRUE(root);
-    ASSERT_TRUE(tree.add(make_vnode(R"(^done,name="var1.x",exp="x",numchild="0",value="7")"), *root));
-
-    for (int i = 0; i < 100; i++) { // force nodes_ to reallocate a few times
-        ASSERT_TRUE(tree.add(make_vnode(std::format(R"(^done,name="pad{}",numchild="0")", i))));
-    }
-
-    auto children = tree.get_children(*root);
-    ASSERT_TRUE(children);
-    ASSERT_EQ(children->size(), 1u);
-    EXPECT_EQ((*children)[0]->name, "var1.x");
-    EXPECT_EQ((*children)[0]->value, "7");
+    ASSERT_TRUE(child);
+    EXPECT_TRUE((*root)->root);
+    EXPECT_EQ((*root)->display_exp, "point");
+    EXPECT_FALSE((*child)->root);
+    EXPECT_EQ((*child)->parent, *root);
+    ASSERT_EQ((*root)->children.size(), 1u);
+    EXPECT_EQ((*root)->children[0], *child);
 }
 
-TEST(VNodeTree, FindByName) {
-    VNodeTree tree;
-    auto id = tree.add(make_vnode(R"(^done,name="var1",numchild="0",value="42")"));
-    ASSERT_TRUE(id);
+TEST(NodeRegistry, PointersStayValidAsItGrows) {
+    NodeRegistry nodes;
+    auto root = nodes.create_root(make_vnode("var1"), "a");
+    ASSERT_TRUE(root);
 
-    auto by_id = tree.find_id("var1");
-    ASSERT_TRUE(by_id);
-    EXPECT_EQ(*by_id, *id);
+    for (int i = 0; i < 1000; i++) ASSERT_TRUE(nodes.create_root(make_vnode(std::format("pad{}", i)), "pad"));
 
-    auto node = tree.find("var1");
-    ASSERT_TRUE(node);
-    EXPECT_EQ((*node)->value, "42");
-
-    auto missing = tree.find("nope");
-    ASSERT_FALSE(missing);
-    EXPECT_EQ(missing.error().kind, ErrorKind::VNodeLookupFailed);
+    EXPECT_EQ(nodes.find("var1"), *root);
 }
 
-TEST(VNodeTree, DuplicateNameFails) {
-    VNodeTree tree;
-    ASSERT_TRUE(tree.add(make_vnode(R"(^done,name="var1",numchild="0")")));
+TEST(NodeRegistry, DuplicateNameFailsAndAddsNothing) {
+    NodeRegistry nodes;
+    ASSERT_TRUE(nodes.create_root(make_vnode("var1"), "a"));
+    ASSERT_TRUE(nodes.create_child("var1", make_vnode("var1.x")));
 
-    auto dup = tree.add(make_vnode(R"(^done,name="var1",numchild="0")"));
-    ASSERT_FALSE(dup);
-    EXPECT_EQ(dup.error().kind, ErrorKind::VNodeAlreadyExists);
-    EXPECT_EQ(tree.size(), 1u); // nothing half added
+    auto duplicate = nodes.create_child("var1", make_vnode("var1.x"));
+    ASSERT_FALSE(duplicate);
+    EXPECT_EQ(duplicate.error().kind, ErrorKind::VNodeAlreadyExists);
+    EXPECT_EQ(nodes.find("var1")->children.size(), 1u);
 }
 
-TEST(VNodeTree, MissingParentFailsAndAddsNothing) {
-    VNodeTree tree;
-    auto orphan = tree.add(make_vnode(R"(^done,name="lost",numchild="0")"), NodeID{ 99 });
+TEST(NodeRegistry, MissingParentFailsAndAddsNothing) {
+    NodeRegistry nodes;
+    auto orphan = nodes.create_child("var1", make_vnode("var1.x"));
 
     ASSERT_FALSE(orphan);
     EXPECT_EQ(orphan.error().kind, ErrorKind::VNodeLookupFailed);
-    EXPECT_EQ(tree.size(), 0u);
-    EXPECT_FALSE(tree.find("lost"));
+    EXPECT_EQ(nodes.find("var1.x"), nullptr);
 }
 
-TEST(VNodeTree, GetOutOfRangeFails) {
-    VNodeTree tree;
+TEST(NodeRegistry, EraseRemovesDescendantsAndUnlinksFromParent) {
+    NodeRegistry nodes;
+    ASSERT_TRUE(nodes.create_root(make_vnode("var1"), "a"));
+    ASSERT_TRUE(nodes.create_child("var1", make_vnode("var1.x")));
+    ASSERT_TRUE(nodes.create_child("var1.x", make_vnode("var1.x.y")));
+    ASSERT_TRUE(nodes.create_child("var1", make_vnode("var1.z")));
 
-    auto node = tree.get(NodeID{ 0 });
-    ASSERT_FALSE(node);
-    EXPECT_EQ(node.error().kind, ErrorKind::VNodeLookupFailed);
+    ASSERT_TRUE(nodes.erase("var1.x"));
+    EXPECT_EQ(nodes.find("var1.x"), nullptr);
+    EXPECT_EQ(nodes.find("var1.x.y"), nullptr);
+    ASSERT_EQ(nodes.find("var1")->children.size(), 1u);
+    EXPECT_EQ(nodes.find("var1")->children[0], nodes.find("var1.z"));
 
-    EXPECT_FALSE(tree.get_children(NodeID{ 0 }));
+    auto again = nodes.erase("var1.x");
+    ASSERT_FALSE(again);
+    EXPECT_EQ(again.error().kind, ErrorKind::VNodeLookupFailed);
 }
 
-TEST(VNodeTree, ClearEmptiesTree) {
-    VNodeTree tree;
-    ASSERT_TRUE(tree.add(make_vnode(R"(^done,name="var1",numchild="0")")));
 
-    tree.clear();
-    EXPECT_EQ(tree.size(), 0u);
-    EXPECT_FALSE(tree.find("var1"));
-    EXPECT_TRUE(tree.add(make_vnode(R"(^done,name="var1",numchild="0")"))); // name is free again
+// ScopedVSymbols
+TEST(ScopedVSymbols, LinksSymbolToItsRoot) {
+    NodeRegistry nodes;
+    ScopedVSymbols vsymbols{ nodes };
+    ASSERT_TRUE(vsymbols.add(make_vsymbol("a")));
+
+    auto before = vsymbols.get("a");
+    ASSERT_TRUE(before);
+    EXPECT_EQ(before->second, nullptr); // gdb has not replied yet
+
+    ASSERT_TRUE(vsymbols.create_root("a", make_vnode("var1")));
+
+    auto after = vsymbols.get("a");
+    ASSERT_TRUE(after);
+    EXPECT_EQ(after->first->gdb_name, "var1");
+    EXPECT_EQ(after->second, nodes.find("var1"));
+
+    EXPECT_FALSE(vsymbols.create_root("a", make_vnode("var2"))); // already has a root
+    EXPECT_EQ(nodes.find("var2"), nullptr);
 }
-*/
+
+TEST(ScopedVSymbols, UnknownAndDuplicateSymbolsFail) {
+    NodeRegistry nodes;
+    ScopedVSymbols vsymbols{ nodes };
+    ASSERT_TRUE(vsymbols.add(make_vsymbol("a")));
+
+    auto duplicate = vsymbols.add(make_vsymbol("a"));
+    ASSERT_FALSE(duplicate);
+    EXPECT_EQ(duplicate.error().kind, ErrorKind::VSymbolAlreadyExists);
+
+    auto unknown = vsymbols.get("b");
+    ASSERT_FALSE(unknown);
+    EXPECT_EQ(unknown.error().kind, ErrorKind::VSymbolLookupFailed);
+}
+
+TEST(ScopedVSymbols, DeleteOnlyRemovesItsOwnNodes) {
+    NodeRegistry nodes;
+    ScopedVSymbols inner{ nodes };
+    ScopedVSymbols outer{ nodes };
+    ASSERT_TRUE(inner.add(make_vsymbol("num")));
+    ASSERT_TRUE(outer.add(make_vsymbol("num"))); // shadowed
+    ASSERT_TRUE(inner.create_root("num", make_vnode("var1")));
+    ASSERT_TRUE(outer.create_root("num", make_vnode("var2")));
+    ASSERT_TRUE(nodes.create_child("var1", make_vnode("var1.x")));
+
+    ASSERT_TRUE(inner.delete_vnodes());
+    EXPECT_EQ(nodes.find("var1"), nullptr);
+    EXPECT_EQ(nodes.find("var1.x"), nullptr);
+    EXPECT_TRUE(nodes.find("var2"));
+
+    EXPECT_TRUE(inner.delete_vnodes()); // nothing left, not an error
+}
