@@ -52,8 +52,8 @@ target_sources(motiondbg_core PRIVATE
     src/mdbg/state/stop_event.cpp
 
     #session
-    src/mdbg/session/frame_tracker.h
-    src/mdbg/session/frame_tracker.cpp
+    #src/mdbg/session/frame_tracker.h
+    #src/mdbg/session/frame_tracker.cpp
     src/mdbg/session/var_tracker.h
     src/mdbg/session/var_tracker.cpp
 )

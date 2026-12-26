@@ -1,6 +1,5 @@
 #include <string>
 #include "mdbg/interface.h"
-#include "mdbg/session/frame_tracker.h"
 #include "mdbg/session/var_tracker.h"
 #include "mdbg/format/error/error_log.h"
 
@@ -11,7 +10,6 @@ int main() {
 
     mdbg::Interface gdb(error_handler);
 
-    mdbg::FrameHandler frame_handler(gdb);
     mdbg::VarTracker var_tracker(gdb);
 
 

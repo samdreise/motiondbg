@@ -110,14 +110,6 @@ Result<> VarTracker::on_children_listed(const mi::Response& response, const std:
 }
 
 
-void VarTracker::on_frame_loaded(const Frame::Key& fk) {
-
-    auto keyframe = stack().find_frame(fk);     if (!keyframe) return;
-    auto& [key, frame] = *keyframe;             if (!frame) return;
-
-    request_frame_vars(*frame);
-
-}
 
 
 } // namespace mdbg

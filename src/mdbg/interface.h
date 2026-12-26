@@ -45,7 +45,6 @@ public:
     bool idle() const;  // true when nothing is queued to send, there are no awaited respones and the target isn't running
     bool pump_until_idle(std::chrono::milliseconds timeout = std::chrono::milliseconds(3000)); // tests / startup only (outside of program loop)
 
-    void frame_loaded(const Frame::Key& fk);
 
     void report_error(const Error& error) { error_h_.report(error); }
     std::ostream& log_os() { return log_.os(); }
@@ -68,12 +67,31 @@ private:
 
     void dispatch(const mi::Response& response);
 
+
+
     void dispatch_async(const mi::Response& response);
     void log_unexpected_response(const mi::Response& response);
     void on_stopped(const mi::Response& response);
 
     // callback commands
     Result<> on_exec_confirmation(const mi::Response& response);
+
+
+
+
+
+
+    // frame updating
+    void request_current_frame_keys();
+    void request_frame_blocks(const Frame::Key& key, size_t level);
+    void update_top_frame();
+
+    Result<> on_frame_keys_listed(const mi::Response& response);        // 1
+    Result<> on_frame_blocks_listed(const mi::Response& response, const Frame::Key& key);
+
+
+
+
 
     std::vector<Pending> send_queue_; // dumped on send_commands()
 
@@ -90,7 +108,7 @@ private:
 
     size_t next_command_token_ = 1;
     bool target_running_ = false; // true if ^running, cleared by *stopped - pump_until_idle() waits for stop
-
 };
+
 
 } // namespace mdbg

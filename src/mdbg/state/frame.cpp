@@ -96,11 +96,7 @@ std::vector<Block> Frame::update_blocks(Frame listed) {
         blocks_.push_back(std::move(listed.blocks_[i])); // append the new blocks to the end of the recently shortened 
     }
     
-    
-
     return removed;
-
-    
 
 }
 

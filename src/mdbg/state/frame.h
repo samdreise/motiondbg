@@ -57,7 +57,7 @@ public:
     static Result<Frame> from(const mi::Value& v, uint32_t thread_id, NodeRegistry& nodes);
 
     Block* find_block(const Block::Key& key);   // nullptr if missing
-    std::vector<Block> update_blocks(Frame listed);
+    [[nodiscard]] std::vector<Block> update_blocks(Frame listed); // can't discard because we need to delete all removed blocks variables
 
     auto& blocks()                  { return blocks_; }
     const auto& blocks()    const   { return blocks_; }

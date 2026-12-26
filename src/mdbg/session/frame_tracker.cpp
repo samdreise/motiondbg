@@ -77,7 +77,7 @@ Result<> FrameHandler::on_frame_blocks_listed(const mi::Response& response, cons
     utl::print_object(log_os_, 0, *frame);
     entry->second = std::move(*frame);
 
-    gdb_.frame_loaded(key); // emit the frame_loaded event (will call self anyways)
+    gdb_.update_frame(key); // emit the frame_loaded event (will call self anyways)
 
     return {};
 }
