@@ -10,6 +10,25 @@ set(MOTIONDBG_WARNINGS
         -Wnon-virtual-dtor -Wold-style-cast -Woverloaded-virtual>
 )
 
+# UI
+find_package(SDL3 REQUIRED CONFIG)
+find_package(OpenGL REQUIRED)
+
+set(IMGUI_DIR ${CMAKE_SOURCE_DIR}/external/imgui)
+
+add_library(imgui STATIC
+    ${IMGUI_DIR}/imgui.cpp
+    ${IMGUI_DIR}/imgui_draw.cpp
+    ${IMGUI_DIR}/imgui_tables.cpp
+    ${IMGUI_DIR}/imgui_widgets.cpp
+    ${IMGUI_DIR}/imgui_demo.cpp
+    ${IMGUI_DIR}/backends/imgui_impl_sdl3.cpp
+    ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp
+)
+target_include_directories(imgui SYSTEM PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
+target_link_libraries(imgui PUBLIC SDL3::SDL3 OpenGL::GL)
+target_compile_features(imgui PUBLIC cxx_std_23)
+
 
 add_library(motiondbg_core STATIC)
 
@@ -68,7 +87,7 @@ target_compile_definitions(motiondbg_core PUBLIC
 
 
 add_executable(motiondbg src/main.cpp)
-target_link_libraries(motiondbg PRIVATE motiondbg_core)
+target_link_libraries(motiondbg PRIVATE motiondbg_core imgui)
 target_compile_options(motiondbg PRIVATE ${MOTIONDBG_WARNINGS})
 
 # UNIT TESTING
